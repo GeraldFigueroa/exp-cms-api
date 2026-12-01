@@ -1,0 +1,32 @@
+{
+  "name": "exp-cms-api",
+  "version": "1.0.0",
+  "description": "API RESTful principal para el sistema Blog CMS multiusuario con roles, moderación y métricas",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "nodemon index.js",
+    "seed": "node scripts/seed.js",
+    "test": "node tests/api.verify.js"
+  },
+  "keywords": [
+    "cms",
+    "blog",
+    "express",
+    "mongodb",
+    "mongoose",
+    "api"
+  ],
+  "author": "Equipo IS-912 Sistemas Expertos - UNAH",
+  "license": "MIT",
+  "type": "commonjs",
+  "dependencies": {
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "mongoose": "^9.12.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
+  }
+}
