@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Perfil | CMS Blogs</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <nav class="navbar navbar-dark">
+    <div class="container">
+      <a class="navbar-brand d-flex align-items-center gap-2" href="/dashboard.html"><span class="brand-dot"></span> CMS Blogs</a>
+      <button class="btn btn-outline-light btn-sm" type="button" onclick="logout()">Cerrar sesión</button>
+    </div>
+  </nav>
+  <main class="container py-4" style="max-width: 760px;">
+    <a class="small text-decoration-none" href="/dashboard.html">&larr; Volver al dashboard</a>
+    <div class="card p-4 mt-3">
+      <h1 class="h3">Perfil del autor</h1>
+      <div id="profileAlert" class="alert d-none" role="alert"></div>
+      <form id="profileForm" novalidate>
+        <div class="mb-3">
+          <label class="form-label" for="profileName">Nombre público</label>
+          <input class="form-control" id="profileName" name="name" maxlength="80" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="profileBio">Biografía</label>
+          <textarea class="form-control" id="profileBio" name="bio" maxlength="500" rows="4"></textarea>
+        </div>
+        <div class="mb-4">
+          <label class="form-label" for="profileAvatar">URL del avatar</label>
+          <input class="form-control" id="profileAvatar" name="avatarUrl" type="url">
+        </div>
+        <button class="btn btn-primary" id="saveProfile" type="submit">Guardar cambios</button>
+      </form>
+    </div>
+  </main>
+  <script src="/js/api.js"></script>
+  <script src="/js/auth.js"></script>
+  <script>
+    async function loadProfile() {
+      if (!requireAuth()) return;
+      try {
+        const payload = await apiRequest("/me/profile");
+        document.getElementById("profileName").value = payload.data.name || "";
+        document.getElementById("profileBio").value = payload.data.bio || "";
+        document.getElementById("profileAvatar").value = payload.data.avatarUrl || "";
+      } catch (error) {
+        showProfileAlert(error.message, "danger");
+      }
+    }
+    function showProfileAlert(message, type) {
+      const alert = document.getElementById("profileAlert");
+      alert.textContent = message;
+      alert.className = `alert alert-${type}`;
+    }
+    document.getElementById("profileForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const button = document.getElementById("saveProfile");
+      button.disabled = true;
+      try {
+        const payload = await apiRequest("/me/profile", {
+          method: "PUT",
+          body: JSON.stringify({
+            name: document.getElementById("profileName").value,
+            bio: document.getElementById("profileBio").value,
+            avatarUrl: document.getElementById("profileAvatar").value
+          })
+        });
+        const current = getUser();
+        setSession(getToken(), { ...current, name: payload.data.name });
+        showProfileAlert("Perfil actualizado correctamente.", "success");
+      } catch (error) {
+        showProfileAlert(error.message, "danger");
+      } finally {
+        button.disabled = false;
+      }
+    });
+    loadProfile();
+  </script>
+</body>
+</html>
