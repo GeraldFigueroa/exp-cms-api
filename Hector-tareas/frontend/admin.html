@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Administración | CMS Blogs</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <nav class="navbar navbar-dark">
+    <div class="container">
+      <a class="navbar-brand d-flex align-items-center gap-2" href="/dashboard.html"><span class="brand-dot"></span> CMS Blogs</a>
+      <button class="btn btn-outline-light btn-sm" type="button" onclick="logout()">Cerrar sesión</button>
+    </div>
+  </nav>
+  <main class="container py-4">
+    <a class="small text-decoration-none" href="/dashboard.html">&larr; Volver al dashboard</a>
+    <h1 class="h2 mt-3 mb-4">Panel administrativo</h1>
+    <div id="adminAlert" class="alert d-none" role="alert"></div>
+    <div id="adminLoading" class="card loading"><div class="spinner-border text-primary" role="status"></div></div>
+    <section id="adminContent" class="d-none">
+      <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3"><div class="stat-card"><strong id="metricUsers">0</strong><span class="muted">Usuarios</span></div></div>
+        <div class="col-6 col-lg-3"><div class="stat-card"><strong id="metricBlogs">0</strong><span class="muted">Blogs</span></div></div>
+        <div class="col-6 col-lg-3"><div class="stat-card"><strong id="metricPosts">0</strong><span class="muted">Publicaciones</span></div></div>
+        <div class="col-6 col-lg-3"><div class="stat-card"><strong id="metricComments">0</strong><span class="muted">Comentarios</span></div></div>
+      </div>
+      <div class="row g-3">
+        <div class="col-lg-7">
+          <div class="card p-4">
+            <h2 class="h5">Usuarios y cuentas</h2>
+            <div class="table-wrap">
+              <table class="table align-middle mb-0">
+                <thead><tr><th>Nombre</th><th>Usuario</th><th>Rol</th><th>Estado</th><th>Acción</th></tr></thead>
+                <tbody id="usersTable"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        <div class="col-lg-5">
+          <div class="card p-4">
+            <h2 class="h5">Categorías</h2>
+            <form id="categoryForm" class="d-flex gap-2 mb-3">
+              <label class="visually-hidden" for="categoryName">Nombre de categoría</label>
+              <input class="form-control" id="categoryName" placeholder="Nombre de categoría" maxlength="60" required>
+              <button class="btn btn-primary" type="submit">Crear</button>
+            </form>
+            <ul id="categoryList" class="list-group"></ul>
+          </div>
+        </div>
+      </div>
+      <div class="row g-3 mt-1">
+        <div class="col-lg-6">
+          <div class="card p-4">
+            <h2 class="h5">Blogs</h2>
+            <div class="table-wrap"><table class="table align-middle"><thead><tr><th>Blog</th><th>Propietario</th><th>Estado</th><th>Acción</th></tr></thead><tbody id="blogsTable"></tbody></table></div>
+          </div>
+        </div>
+        <div class="col-lg-6">
+          <div class="card p-4">
+            <h2 class="h5">Moderación de publicaciones</h2>
+            <div class="table-wrap"><table class="table align-middle"><thead><tr><th>Título</th><th>Autor</th><th>Estado</th><th>Acción</th></tr></thead><tbody id="postsTable"></tbody></table></div>
+          </div>
+        </div>
+        <div class="col-12">
+          <div class="card p-4">
+            <h2 class="h5">Moderación de comentarios</h2>
+            <div class="table-wrap"><table class="table align-middle"><thead><tr><th>Comentario</th><th>Autor</th><th>Estado</th><th>Acción</th></tr></thead><tbody id="commentsTable"></tbody></table></div>
+          </div>
+        </div>
+        <div class="col-12">
+          <div class="card p-4">
+            <h2 class="h5">Reportes de contenido</h2>
+            <div class="table-wrap"><table class="table align-middle"><thead><tr><th>Contenido</th><th>Reportado por</th><th>Motivo</th><th>Estado</th><th>Acción</th></tr></thead><tbody id="reportsTable"></tbody></table></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script src="/js/api.js"></script>
+  <script src="/js/auth.js"></script>
+  <script>
+    async function loadAdmin() {
+      if (!requireAuth("administrador")) return;
+      try {
+        const [metrics, users, categories, blogs, posts, comments, reports] = await Promise.all([
+          apiRequest("/admin/metrics"),
+          apiRequest("/admin/users"),
+          apiRequest("/admin/categories"),
+          apiRequest("/admin/blogs"),
+          apiRequest("/admin/posts"),
+          apiRequest("/admin/comments"),
+          apiRequest("/admin/reports")
+        ]);
+        document.getElementById("metricUsers").textContent = metrics.data.users;
+        document.getElementById("metricBlogs").textContent = metrics.data.blogs;
+        document.getElementById("metricPosts").textContent = metrics.data.posts;
+        document.getElementById("metricComments").textContent = metrics.data.comments;
+        document.getElementById("usersTable").innerHTML = users.data.map((user) =>
+          `<tr><td>${escapeHtml(user.name)}</td><td>@${escapeHtml(user.username)}</td><td>${escapeHtml(user.role)}</td><td>${escapeHtml(user.status)}</td><td><button class="btn btn-outline-${user.status === "active" ? "danger" : "success"} btn-sm" onclick="setUserStatus('${user._id}','${user.status === "active" ? "inactive" : "active"}')">${user.status === "active" ? "Desactivar" : "Activar"}</button></td></tr>`
+        ).join("");
+        document.getElementById("categoryList").innerHTML = categories.data.length
+          ? categories.data.map((category) =>
+            `<li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+              <span><strong>${escapeHtml(category.name)}</strong><small class="d-block muted">${escapeHtml(category.status)}</small></span>
+              <span class="d-flex gap-1">
+                <button class="btn btn-outline-primary btn-sm" type="button" data-id="${category._id}" data-name="${escapeHtml(category.name)}" onclick="editCategory(this)">Editar</button>
+                <button class="btn btn-outline-${category.status === "active" ? "danger" : "success"} btn-sm" type="button" onclick="setCategoryStatus('${category._id}','${category.status === "active" ? "inactive" : "active"}')">${category.status === "active" ? "Desactivar" : "Activar"}</button>
+              </span>
+            </li>`
+          ).join("")
+          : `<li class="list-group-item muted">Sin categorías.</li>`;
+        document.getElementById("blogsTable").innerHTML = blogs.data.map((blog) =>
+          `<tr><td>${escapeHtml(blog.name)}</td><td>${escapeHtml(blog.ownerId?.name || "Sin propietario")}</td><td>${escapeHtml(blog.status)}</td><td><button class="btn btn-outline-${blog.status === "active" ? "danger" : "success"} btn-sm" onclick="setBlogStatus('${blog._id}','${blog.status === "active" ? "inactive" : "active"}')">${blog.status === "active" ? "Desactivar" : "Activar"}</button></td></tr>`
+        ).join("");
+        document.getElementById("postsTable").innerHTML = posts.data.map((post) =>
+          `<tr><td>${escapeHtml(post.title || "Sin título")}</td><td>${escapeHtml(post.authorId?.name || "Desconocido")}</td><td>${escapeHtml(post.status)}</td><td><div class="d-flex gap-1"><button class="btn btn-outline-success btn-sm" onclick="setPostStatus('${post._id}','publicado')">Publicar</button><button class="btn btn-outline-danger btn-sm" onclick="setPostStatus('${post._id}','archivado')">Archivar</button></div></td></tr>`
+        ).join("");
+        document.getElementById("commentsTable").innerHTML = comments.data.map((comment) =>
+          `<tr><td>${escapeHtml(comment.body)}</td><td>${escapeHtml(comment.authorId?.name || "Desconocido")}</td><td>${escapeHtml(comment.status)}</td><td><div class="d-flex gap-1"><button class="btn btn-outline-success btn-sm" onclick="setCommentStatus('${comment._id}','visible')">Visible</button><button class="btn btn-outline-danger btn-sm" onclick="setCommentStatus('${comment._id}','hidden')">Ocultar</button></div></td></tr>`
+        ).join("");
+        document.getElementById("reportsTable").innerHTML = reports.data.length
+          ? reports.data.map((report) =>
+            `<tr><td>${escapeHtml(report.targetType)} · ${escapeHtml(report.targetId)}</td><td>${escapeHtml(report.reportedBy?.name || "Desconocido")}</td><td>${escapeHtml(report.reason)}</td><td>${escapeHtml(report.status)}</td><td><div class="d-flex gap-1"><button class="btn btn-outline-success btn-sm" onclick="setReportStatus('${report._id}','resolved')">Resolver</button><button class="btn btn-outline-secondary btn-sm" onclick="setReportStatus('${report._id}','dismissed')">Descartar</button></div></td></tr>`
+          ).join("")
+          : `<tr><td colspan="5" class="muted">No hay reportes.</td></tr>`;
+        document.getElementById("adminLoading").classList.add("d-none");
+        document.getElementById("adminContent").classList.remove("d-none");
+      } catch (error) {
+        document.getElementById("adminLoading").classList.add("d-none");
+        const alert = document.getElementById("adminAlert");
+        alert.textContent = error.message;
+        alert.className = "alert alert-danger";
+      }
+    }
+    document.getElementById("categoryForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const input = document.getElementById("categoryName");
+      try {
+        await apiRequest("/admin/categories", {
+          method: "POST",
+          body: JSON.stringify({ name: input.value })
+        });
+        input.value = "";
+        await loadAdmin();
+      } catch (error) {
+        const alert = document.getElementById("adminAlert");
+        alert.textContent = error.message;
+        alert.className = "alert alert-danger";
+      }
+    });
+    async function setUserStatus(id, status) {
+      try { await apiRequest(`/admin/users/${id}/status`, { method:"PATCH", body:JSON.stringify({status}) }); await loadAdmin(); } catch(error) { showAdminError(error.message); }
+    }
+    async function setBlogStatus(id, status) {
+      try { await apiRequest(`/admin/blogs/${id}/status`, { method:"PATCH", body:JSON.stringify({status}) }); await loadAdmin(); } catch(error) { showAdminError(error.message); }
+    }
+    async function setPostStatus(id, status) {
+      try { await apiRequest(`/admin/posts/${id}/status`, { method:"PATCH", body:JSON.stringify({status}) }); await loadAdmin(); } catch(error) { showAdminError(error.message); }
+    }
+    async function setCommentStatus(id, status) {
+      try { await apiRequest(`/admin/comments/${id}/status`, { method:"PATCH", body:JSON.stringify({status}) }); await loadAdmin(); } catch(error) { showAdminError(error.message); }
+    }
+    async function editCategory(button) {
+      const { id, name: currentName } = button.dataset;
+      const name = window.prompt("Nuevo nombre para la categoría", currentName);
+      if (name === null || !name.trim()) return;
+      try {
+        await apiRequest(`/admin/categories/${id}`, { method:"PUT", body:JSON.stringify({name:name.trim()}) });
+        await loadAdmin();
+      } catch(error) { showAdminError(error.message); }
+    }
+    async function setCategoryStatus(id, status) {
+      try {
+        await apiRequest(`/admin/categories/${id}`, { method:"PUT", body:JSON.stringify({status}) });
+        await loadAdmin();
+      } catch(error) { showAdminError(error.message); }
+    }
+    async function setReportStatus(id, status) {
+      try {
+        await apiRequest(`/admin/reports/${id}`, { method:"PATCH", body:JSON.stringify({status}) });
+        await loadAdmin();
+      } catch(error) { showAdminError(error.message); }
+    }
+    function showAdminError(message) {
+      const alert = document.getElementById("adminAlert");
+      alert.textContent = message;
+      alert.className = "alert alert-danger";
+    }
+    function escapeHtml(value) {
+      const div = document.createElement("div");
+      div.textContent = value;
+      return div.innerHTML.replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    }
+    loadAdmin();
+  </script>
+</body>
+</html>
