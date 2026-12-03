@@ -64,6 +64,18 @@ function showAlert(element, message, type = "danger") {
   target.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
+function showRetryAlert(element, message, retry) {
+  const target = typeof element === "string" ? document.getElementById(element) : element;
+  if (!target) return;
+  showAlert(target, message);
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "btn btn-ghost btn-sm ms-2";
+  button.textContent = "Reintentar";
+  button.addEventListener("click", retry, { once: true });
+  target.append(" ", button);
+}
+
 function hideAlert(element) {
   const target = typeof element === "string" ? document.getElementById(element) : element;
   if (target) target.className = "alert d-none";

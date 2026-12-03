@@ -63,7 +63,7 @@ exp-cms-api/
 │   └── User.js
 ├── routes/                         # Definición de rutas Express por dominio
 ├── scripts/
-│   └── seed.js                     # Carga inicial de admin, autor demo, categorías y artículos
+│   └── seed.js                     # Datos de demostración idempotentes: autores, blogs y contenido
 ├── services/                       # Lógica y reglas críticas de negocio
 ├── frontend/                       # Interfaz estática servida desde el mismo origen
 ├── tests/
@@ -90,10 +90,11 @@ exp-cms-api/
    Copy-Item .env.example .env
    ```
    Configura `MONGO_URI` y reemplaza `JWT_SECRET` por un secreto privado de al menos 16 caracteres.
-3. *(Opcional)* Cargar datos semilla (administrador, categorías y blog de ejemplo):
+3. *(Opcional)* Cargar datos de demostración en la base indicada por `MONGO_URI`:
    ```bash
    npm run seed
    ```
+   El seed es idempotente: conserva los datos existentes y agrega/verifica categorías, tres autores, tres blogs, artículos publicados y borradores, comentarios y una reacción. Úsalo solo en una base local o de desarrollo.
 4. Ejecutar el servidor:
    ```bash
    # Desarrollo con recarga automática
@@ -105,8 +106,9 @@ exp-cms-api/
 5. Ejecutar pruebas de verificación:
    ```bash
    npm test
+   npm run test:acceptance
    ```
-   Las pruebas de verificación no requieren ni modifican la base de datos.
+   `npm test` no requiere MongoDB. `npm run test:acceptance` requiere MongoDB local en `127.0.0.1:27017`, crea una base temporal con prefijo `exp_cms_acceptance_` y la elimina al finalizar.
 
 ### Opción 2: Docker Compose
 
@@ -122,8 +124,10 @@ Después de ejecutar el seed, las cuentas de prueba son:
 
 - Administrador: `admin@cms.unah.edu.hn` / `Admin2026secure`
 - Autor: `autor@cms.unah.edu.hn` / `Autor2026secure`
+- Autora: `ana@cms.unah.edu.hn` / `AutoraDos2026secure`
+- Autor: `carlos@cms.unah.edu.hn` / `AutorTres2026secure`
 
-Puedes cambiarlas mediante `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_AUTHOR_EMAIL` y `SEED_AUTHOR_PASSWORD` antes de ejecutar el seed. No uses las contraseñas de demostración en producción.
+Puedes cambiar las credenciales mediante las variables `SEED_*` documentadas en `.env.example` antes de ejecutar el seed. Si una cuenta ya existe, el seed no cambia su contraseña. Estas credenciales son solo para desarrollo; reemplázalas antes de usar datos compartidos y nunca las uses en producción.
 
 ---
 

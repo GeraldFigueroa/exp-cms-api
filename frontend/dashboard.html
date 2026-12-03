@@ -89,7 +89,7 @@
         }
         document.getElementById("dashboardContent").classList.remove("d-none");
       } catch (error) {
-        showAlert("dashboardAlert", error.message);
+        showRetryAlert("dashboardAlert", error.message, loadDashboard);
       } finally {
         document.getElementById("dashboardLoading").classList.add("d-none");
       }

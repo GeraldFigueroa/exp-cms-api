@@ -106,7 +106,7 @@
         bindCharCounters();
         articleContent.classList.remove("d-none");
       } catch (error) {
-        showAlert("articleAlert", error.message);
+        showRetryAlert("articleAlert", error.message, loadArticle);
       } finally {
         document.getElementById("articleLoading").classList.add("d-none");
       }

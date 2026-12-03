@@ -68,7 +68,7 @@
       } catch (error) {
         authorPosts.innerHTML = "";
         document.getElementById("authorName").textContent = "Autor no disponible";
-        showAlert("authorAlert", error.message);
+        showRetryAlert("authorAlert", error.message, loadAuthor);
       }
     }
     loadAuthor();

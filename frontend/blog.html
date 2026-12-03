@@ -51,7 +51,7 @@
       } catch (error) {
         blogPosts.innerHTML = "";
         document.getElementById("blogName").textContent = "Blog no disponible";
-        showAlert("blogAlert", error.message);
+        showRetryAlert("blogAlert", error.message, loadBlog);
       }
     }
     loadBlog();

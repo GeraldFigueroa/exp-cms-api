@@ -71,7 +71,7 @@
           : `<div class="col-12"><div class="empty-state"><strong>Nada por aquí</strong>No hay publicaciones en este estado. <a href="/editor.html">Crear una nueva</a>.</div></div>`;
       } catch (error) {
         list.innerHTML = "";
-        showAlert("postAlert", error.message);
+        showRetryAlert("postAlert", error.message, () => loadPosts(currentStatus));
       }
     }
 
@@ -108,7 +108,7 @@
               </tr>`).join("")}</tbody>
           </table></div>` : `<p class="muted mb-0">Todavía no hay comentarios en tus publicaciones.</p>`;
       } catch (error) {
-        showAlert("postAlert", error.message);
+        showRetryAlert("postAlert", error.message, loadOwnComments);
       }
     }
     async function moderateComment(id, status) {

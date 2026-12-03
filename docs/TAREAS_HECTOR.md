@@ -17,3 +17,13 @@
 | 38 | Instalación y ejecución | `README.md` de esta entrega y `.env.example` |
 
 La implementación canónica es la de la raíz del proyecto: `npm start`, `npm test` y `npm run seed` usan `index.js`, `tests/api.verify.js` y `scripts/seed.js`, respectivamente. La interfaz se sirve desde `frontend/` por la misma aplicación Express.
+
+## Evidencia de validación
+
+- **#9 Autorización:** `npm test` y `npm run test:acceptance` comprueban accesos sin token, permisos de lector/autor/admin, propiedad de publicaciones y protección de la ruta privada en navegador.
+- **#17 y #30 Administración:** la prueba de aceptación recorre usuarios, blogs, categorías, publicaciones, comentarios, reportes y métricas; comprueba además que desactivar usuarios, blogs y categorías no elimina las referencias. Se recorrieron las acciones del panel en navegador.
+- **#18 Dashboard:** la prueba de aceptación valida los contadores de publicaciones, comentarios y reacciones; el panel se comprobó en navegador con datos del seed.
+- **#19 Seguridad:** `npm test` verifica hashing scrypt, sanitización, validación de contraseñas y longitudes, formatos de imagen y límites de tamaño.
+- **#23 y #32 Registro, login, perfil y logout:** se comprobaron registro, login inválido/válido, actualización de perfil, cierre de sesión y redirección de rutas privadas en navegador; la revocación del token se prueba por API.
+
+La ejecución más reciente se documenta en `docs/MATRIZ_PRUEBAS.md`. La prueba de aceptación usa una base MongoDB temporal con prefijo `exp_cms_acceptance_` y la elimina al finalizar.

@@ -82,7 +82,7 @@
           updateViewLink(blog.slug);
           refreshCharCounters();
         }
-      } catch (error) { showAlert("blogAlert", error.message); }
+      } catch (error) { showRetryAlert("blogAlert", error.message, loadBlog); }
     }
 
     document.getElementById("blogForm").addEventListener("submit", async (event) => {

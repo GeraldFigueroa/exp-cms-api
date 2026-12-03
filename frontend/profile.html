@@ -82,7 +82,7 @@
         refreshCharCounters();
         renderAvatar();
       } catch (error) {
-        showAlert("profileAlert", error.message);
+        showRetryAlert("profileAlert", error.message, loadProfile);
       }
     }
 

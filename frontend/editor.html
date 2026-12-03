@@ -80,6 +80,9 @@
 
     async function loadEditor() {
       if (!requireAuth()) return;
+      postBlog.replaceChildren();
+      postCategory.replaceChildren(new Option("General", ""));
+      hideAlert("editorAlert");
       try {
         const [categories, blogs] = await Promise.all([apiRequest("/categories"), apiRequest("/me/blogs")]);
         blogs.data.forEach((blog) => postBlog.add(new Option(blog.name, blog._id)));
@@ -105,7 +108,7 @@
         } else {
           postBlog.value = blogs.data[0]._id;
         }
-      } catch (error) { showAlert("editorAlert", error.message); }
+      } catch (error) { showRetryAlert("editorAlert", error.message, loadEditor); }
     }
 
     function bodyData() {

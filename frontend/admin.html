@@ -173,7 +173,7 @@
 
         document.getElementById("adminContent").classList.remove("d-none");
       } catch (error) {
-        showAlert("adminAlert", error.message);
+        showRetryAlert("adminAlert", error.message, loadAdmin);
       } finally {
         document.getElementById("adminLoading").classList.add("d-none");
       }

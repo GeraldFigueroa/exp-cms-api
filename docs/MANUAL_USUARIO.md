@@ -30,5 +30,7 @@ Ejecuta `npm run seed` en una base local/de prueba para crear las cuentas:
 
 - Administrador: `admin@cms.unah.edu.hn` / `Admin2026secure`
 - Autor: `autor@cms.unah.edu.hn` / `Autor2026secure`
+- Autora: `ana@cms.unah.edu.hn` / `AutoraDos2026secure`
+- Autor: `carlos@cms.unah.edu.hn` / `AutorTres2026secure`
 
-Se pueden configurar con `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_AUTHOR_EMAIL` y `SEED_AUTHOR_PASSWORD`. No uses las contraseñas de demostración en producción.
+Se pueden configurar con las variables `SEED_*` documentadas en `.env.example`. Si las cuentas ya existen, el seed no cambia sus contraseñas. No uses las credenciales de demostración en producción.
