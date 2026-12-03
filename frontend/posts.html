@@ -7,86 +7,125 @@
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-  <nav class="navbar navbar-dark"><div class="container"><a class="navbar-brand" href="/dashboard.html">CMS Blogs</a><a class="btn btn-light btn-sm" href="/editor.html">Nueva publicación</a></div></nav>
+  <header id="appNav" data-nav="app"></header>
   <main class="container py-4">
-    <a class="small text-decoration-none" href="/dashboard.html">&larr; Dashboard</a>
-    <h1 class="h2 mt-3">Mis publicaciones</h1>
-    <div class="d-flex gap-2 mb-3">
-      <button class="btn btn-outline-primary" onclick="loadPosts()">Todas</button>
-      <button class="btn btn-outline-primary" onclick="loadPosts('draft')">Borradores</button>
-      <button class="btn btn-outline-primary" onclick="loadPosts('published')">Publicadas</button>
-      <button class="btn btn-outline-primary" onclick="loadPosts('archived')">Archivadas</button>
+    <div class="page-head">
+      <div>
+        <span class="eyebrow">Contenido</span>
+        <h1>Mis publicaciones</h1>
+      </div>
+      <div class="segmented" role="group" aria-label="Filtrar por estado" id="statusFilter">
+        <button type="button" data-status="" aria-pressed="true">Todas</button>
+        <button type="button" data-status="draft" aria-pressed="false">Borradores</button>
+        <button type="button" data-status="published" aria-pressed="false">Publicadas</button>
+        <button type="button" data-status="archived" aria-pressed="false">Archivadas</button>
+      </div>
     </div>
     <div id="postAlert" class="alert d-none"></div>
-    <div id="postList" class="row g-3"></div>
-    <section class="card p-4 mt-4">
-      <h2 class="h5">Comentarios de mis publicaciones</h2>
-      <div id="ownComments" class="table-wrap"></div>
+    <div id="postList" class="row g-4" aria-live="polite"></div>
+
+    <section class="card p-4 mt-5">
+      <div class="card-title-row">
+        <h2>Comentarios en mis publicaciones</h2>
+      </div>
+      <div id="ownComments"></div>
     </section>
   </main>
-  <script src="/js/api.js"></script><script src="/js/auth.js"></script>
+  <script src="/js/api.js"></script><script src="/js/auth.js"></script><script src="/js/ui.js"></script>
   <script>
-    async function loadPosts(status) {
+    let currentStatus = "";
+
+    function postItem(post) {
+      const actions = [
+        `<a class="btn btn-ghost btn-sm" href="/editor.html?id=${encodeURIComponent(post._id)}">Editar</a>`,
+        post.status === "draft" || post.status === "archived" ? `<button class="btn btn-primary btn-sm" type="button" onclick="publish('${post._id}')">Publicar</button>` : "",
+        post.status === "published" ? `<button class="btn btn-ghost btn-sm" type="button" onclick="unpublish('${post._id}')">Despublicar</button>` : "",
+        post.status === "published" && post.slug ? `<a class="btn btn-ghost btn-sm" href="/article.html?slug=${encodeURIComponent(post.slug)}">Ver</a>` : "",
+        post.status !== "archived" && post.status !== "hidden" ? `<button class="btn btn-outline-danger btn-sm ms-auto" type="button" onclick="archivePost('${post._id}')">Archivar</button>` : ""
+      ].join("");
+      return `
+        <div class="col-md-6 col-xl-4 reveal"><article class="card p-4 h-100 d-flex flex-column">
+          <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+            ${statusBadge(post.status)}
+            <span class="small muted">${formatDate(post.updatedAt || post.createdAt)}</span>
+          </div>
+          <h2 class="h5 mb-2">${escapeHtml(post.title || "Sin título")}</h2>
+          <p class="muted small mb-4">${escapeHtml(post.excerpt || "Sin resumen")}</p>
+          <div class="d-flex flex-wrap gap-2 mt-auto">${actions}</div>
+        </article></div>`;
+    }
+
+    async function loadPosts(status = currentStatus) {
       if (!requireAuth()) return;
+      currentStatus = status || "";
+      document.querySelectorAll("#statusFilter button").forEach((button) => {
+        button.setAttribute("aria-pressed", String(button.dataset.status === currentStatus));
+      });
+      const list = document.getElementById("postList");
+      list.innerHTML = skeletonCards(3);
       try {
-        const query = status ? `?status=${status}` : "";
+        const query = currentStatus ? `?status=${currentStatus}` : "";
         const payload = await apiRequest(`/me/posts${query}`);
-        await loadOwnComments();
-        const list = document.getElementById("postList");
-        list.innerHTML = payload.data.length ? payload.data.map((post) => `
-          <div class="col-md-6"><article class="card p-4 h-100">
-            <span class="badge bg-secondary mb-2 align-self-start">${escapeHtml(post.status)}</span>
-            <h2 class="h5">${escapeHtml(post.title || "Sin título")}</h2>
-            <p class="muted small">${escapeHtml(post.excerpt || "Sin resumen")}</p>
-            <div class="d-flex gap-2">
-              <a class="btn btn-outline-primary btn-sm" href="/editor.html?id=${post._id}">Editar</a>
-              ${post.status === "draft" || post.status === "archived" ? `<button class="btn btn-primary btn-sm" onclick="publish('${post._id}')">Publicar</button>` : ""}
-              ${post.status === "published" ? `<button class="btn btn-outline-secondary btn-sm" onclick="unpublish('${post._id}')">Despublicar</button>` : ""}
-              ${post.status !== "archived" && post.status !== "hidden" ? `<button class="btn btn-outline-danger btn-sm" onclick="archivePost('${post._id}')">Archivar</button>` : ""}
-            </div>
-          </article></div>`).join("") : `<div class="empty-state w-100">No hay publicaciones en este estado.</div>`;
-      } catch (error) { show(error.message); }
+        list.innerHTML = payload.data.length
+          ? payload.data.map(postItem).join("")
+          : `<div class="col-12"><div class="empty-state"><strong>Nada por aquí</strong>No hay publicaciones en este estado. <a href="/editor.html">Crear una nueva</a>.</div></div>`;
+      } catch (error) {
+        list.innerHTML = "";
+        showAlert("postAlert", error.message);
+      }
     }
-    async function publish(id) {
-      try { await apiRequest(`/posts/${id}/publish`, { method:"PATCH", body:"{}" }); loadPosts(); }
-      catch (error) { show(error.message); }
+
+    async function runAction(request, message) {
+      try { await request(); notify(message); loadPosts(); }
+      catch (error) { notify(error.message, "danger"); }
     }
-    async function unpublish(id) {
-      try { await apiRequest(`/posts/${id}/publish`, { method:"PATCH", body:JSON.stringify({publish:false}) }); loadPosts(); }
-      catch (error) { show(error.message); }
+    function publish(id) {
+      runAction(() => apiRequest(`/posts/${id}/publish`, { method: "PATCH", body: "{}" }), "Publicación publicada.");
     }
-    async function archivePost(id) {
+    function unpublish(id) {
+      runAction(() => apiRequest(`/posts/${id}/publish`, { method: "PATCH", body: JSON.stringify({ publish: false }) }), "Publicación despublicada.");
+    }
+    function archivePost(id) {
       if (!confirm("¿Deseas archivar esta publicación?")) return;
-      try { await apiRequest(`/posts/${id}`, { method:"DELETE" }); loadPosts(); }
-      catch (error) { show(error.message); }
+      runAction(() => apiRequest(`/posts/${id}`, { method: "DELETE" }), "Publicación archivada.");
     }
+
     async function loadOwnComments() {
+      const container = document.getElementById("ownComments");
       try {
         const payload = await apiRequest("/me/comments");
-        const container = document.getElementById("ownComments");
         container.innerHTML = payload.data.length ? `
-          <table class="table align-middle">
-            <thead><tr><th>Comentario</th><th>Autor</th><th>Estado</th><th>Acción</th></tr></thead>
+          <div class="table-wrap"><table class="table align-middle">
+            <thead><tr><th>Comentario</th><th>Autor</th><th>Estado</th><th class="text-end">Acción</th></tr></thead>
             <tbody>${payload.data.map((comment) => `
-              <tr><td>${escapeHtml(comment.body)}</td><td>${escapeHtml(comment.authorId?.name || "Usuario")}</td><td>${escapeHtml(comment.status)}</td><td><button class="btn btn-outline-danger btn-sm" onclick="moderateComment('${comment._id}','hidden')">Ocultar</button> <button class="btn btn-outline-success btn-sm" onclick="moderateComment('${comment._id}','visible')">Mostrar</button></td></tr>`).join("")}</tbody>
-          </table>` : `<p class="muted mb-0">No hay comentarios en tus publicaciones.</p>`;
+              <tr>
+                <td class="cell-clip" title="${escapeHtml(comment.body)}">${escapeHtml(comment.body)}</td>
+                <td>${escapeHtml(comment.authorId?.name || "Usuario")}</td>
+                <td>${statusBadge(comment.status)}</td>
+                <td class="text-end">${comment.status === "hidden"
+                  ? `<button class="btn btn-ghost btn-sm" type="button" onclick="moderateComment('${comment._id}','visible')">Mostrar</button>`
+                  : `<button class="btn btn-outline-danger btn-sm" type="button" onclick="moderateComment('${comment._id}','hidden')">Ocultar</button>`}</td>
+              </tr>`).join("")}</tbody>
+          </table></div>` : `<p class="muted mb-0">Todavía no hay comentarios en tus publicaciones.</p>`;
       } catch (error) {
-        show(error.message);
+        showAlert("postAlert", error.message);
       }
     }
     async function moderateComment(id, status) {
       try {
-        await apiRequest(`/comments/${id}`, { method:"PATCH", body:JSON.stringify({status}) });
+        await apiRequest(`/comments/${id}`, { method: "PATCH", body: JSON.stringify({ status }) });
+        notify(status === "hidden" ? "Comentario ocultado." : "Comentario visible.");
         await loadOwnComments();
       } catch (error) {
-        show(error.message);
+        notify(error.message, "danger");
       }
     }
-    function show(message) {
-      const alert = document.getElementById("postAlert"); alert.textContent = message; alert.className = "alert alert-danger";
-    }
-    function escapeHtml(value) { const div=document.createElement("div"); div.textContent=value||""; return div.innerHTML; }
+
+    document.querySelectorAll("#statusFilter button").forEach((button) => {
+      button.addEventListener("click", () => loadPosts(button.dataset.status));
+    });
     loadPosts();
+    loadOwnComments();
   </script>
 </body>
 </html>
