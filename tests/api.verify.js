@@ -124,6 +124,15 @@ async function ejecutarVerificaciones() {
     const { port } = servidor.address();
 
     try {
+        const resHome = await realizarPeticionHttp(port, { method: 'GET', path: '/' });
+        assert.strictEqual(resHome.statusCode, 200);
+        assert.match(resHome.headers['content-type'], /text\/html/);
+        assert.ok(resHome.raw.includes('Ideas que encuentran lectores'));
+
+        const resStyles = await realizarPeticionHttp(port, { method: 'GET', path: '/styles.css' });
+        assert.strictEqual(resStyles.statusCode, 200);
+        assert.match(resStyles.headers['content-type'], /text\/css/);
+
         // Health check 200
         const resHealth = await realizarPeticionHttp(port, { method: 'GET', path: '/api/health' });
         assert.strictEqual(resHealth.statusCode, 200);

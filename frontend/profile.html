@@ -42,7 +42,7 @@
     async function loadProfile() {
       if (!requireAuth()) return;
       try {
-        const payload = await apiRequest("/me/profile");
+        const payload = await apiRequest("/auth/me");
         document.getElementById("profileName").value = payload.data.name || "";
         document.getElementById("profileBio").value = payload.data.bio || "";
         document.getElementById("profileAvatar").value = payload.data.avatarUrl || "";
@@ -60,7 +60,7 @@
       const button = document.getElementById("saveProfile");
       button.disabled = true;
       try {
-        const payload = await apiRequest("/me/profile", {
+        const payload = await apiRequest("/auth/me", {
           method: "PUT",
           body: JSON.stringify({
             name: document.getElementById("profileName").value,

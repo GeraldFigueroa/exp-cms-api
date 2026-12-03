@@ -14,17 +14,16 @@
       <h1 class="h3">Editor de publicación</h1>
       <div id="editorAlert" class="alert d-none"></div>
       <form id="editorForm">
-        <div class="mb-3"><label class="form-label" for="postTitle">Título</label><input class="form-control" id="postTitle" maxlength="180"></div>
-        <div class="mb-3"><label class="form-label" for="postExcerpt">Resumen</label><textarea class="form-control" id="postExcerpt" maxlength="300" rows="2"></textarea></div>
-        <div class="mb-3"><label class="form-label" for="postContent">Contenido</label><textarea class="form-control" id="postContent" maxlength="100000" rows="12"></textarea></div>
+        <div class="mb-3"><label class="form-label" for="postTitle">Título</label><input class="form-control" id="postTitle" minlength="2" maxlength="200" required></div>
+        <div class="mb-3"><label class="form-label" for="postExcerpt">Resumen</label><textarea class="form-control" id="postExcerpt" maxlength="500" rows="2"></textarea></div>
+        <div class="mb-3"><label class="form-label" for="postContent">Contenido</label><textarea class="form-control" id="postContent" maxlength="150000" rows="12"></textarea></div>
         <div class="row g-3 mb-3">
           <div class="col-md-6">
             <label class="form-label" for="postCover">URL de portada</label>
             <input class="form-control mb-2" id="postCover" type="url">
-            <label class="form-label small" for="coverImage">O subir imagen JPG, PNG o WEBP (máx. 2 MB)</label>
-            <input class="form-control" id="coverImage" type="file" accept="image/jpeg,image/png,image/webp">
           </div>
-          <div class="col-md-6"><label class="form-label" for="postCategory">Categoría</label><select class="form-select" id="postCategory"><option value="">General</option></select></div>
+          <div class="col-md-3"><label class="form-label" for="postBlog">Blog</label><select class="form-select" id="postBlog" required></select></div>
+          <div class="col-md-3"><label class="form-label" for="postCategory">Categoría</label><select class="form-select" id="postCategory"><option value="">General</option></select></div>
         </div>
         <div class="mb-4"><label class="form-label" for="postTags">Etiquetas (separadas por coma)</label><input class="form-control" id="postTags"></div>
         <div class="d-flex gap-2">
@@ -36,49 +35,46 @@
   </main>
   <script src="/js/api.js"></script><script src="/js/auth.js"></script>
   <script>
-    const postId = new URLSearchParams(location.search).get("id");
-    coverImage.addEventListener("change", async () => {
-      if (!coverImage.files[0]) return;
-      const form = new FormData();
-      form.append("image", coverImage.files[0]);
-      try {
-        const response = await fetch("/api/upload", {
-          method: "POST",
-          headers: { Authorization: `Bearer ${getToken()}` },
-          body: form
-        });
-        const payload = await response.json();
-        if (!response.ok) throw new Error(payload.message || "No se pudo subir la imagen");
-        postCover.value = payload.data.url;
-        show("Imagen subida correctamente.", "success");
-      } catch (error) {
-        show(error.message, "danger");
-      }
-    });
+    let postId = new URLSearchParams(location.search).get("id");
     async function loadEditor() {
       if (!requireAuth()) return;
       try {
-        const categories = await apiRequest("/categories");
+        const [categories, blogs] = await Promise.all([
+          apiRequest("/categories"),
+          apiRequest("/me/blogs")
+        ]);
+        blogs.data.forEach((blog) => {
+          const option = document.createElement("option");
+          option.value = blog._id;
+          option.textContent = blog.name;
+          postBlog.appendChild(option);
+        });
+        if (!blogs.data.length) {
+          throw new Error("Primero configura un blog antes de crear publicaciones.");
+        }
         categories.data.forEach((category) => {
           const option = document.createElement("option");
           option.value = category._id; option.textContent = category.name;
           postCategory.appendChild(option);
         });
         if (postId) {
-          const payload = await apiRequest("/me/posts");
-          const post = payload.data.find((item) => item._id === postId);
-          if (!post) throw new Error("No puedes editar esta publicación");
+          const payload = await apiRequest(`/me/posts/${postId}`);
+          const post = payload.data;
           postTitle.value = post.title || "";
           postExcerpt.value = post.excerpt || "";
           postContent.value = post.content ? post.content.replace(/<[^>]*>/g, "") : "";
           postCover.value = post.coverUrl || "";
           postTags.value = (post.tags || []).join(", ");
+          postBlog.value = post.blogId?._id || post.blogId || "";
           if (post.categoryId) postCategory.value = post.categoryId._id;
+        } else {
+          postBlog.value = blogs.data[0]._id;
         }
       } catch (error) { show(error.message, "danger"); }
     }
     function bodyData() {
       return {
+        blogId: postBlog.value,
         title: postTitle.value.trim(),
         excerpt: postExcerpt.value.trim(),
         content: postContent.value,
@@ -96,7 +92,11 @@
         if (postId) payload = await apiRequest(`/posts/${postId}`, { method:"PUT", body:JSON.stringify(bodyData()) });
         else payload = await apiRequest("/posts", { method:"POST", body:JSON.stringify(bodyData()) });
         const id = payload.data._id;
-        if (publish) await apiRequest(`/posts/${id}/publish`, { method:"PATCH", body:"{}" });
+        if (!postId) {
+          postId = id;
+          history.replaceState(null, "", `/editor.html?id=${encodeURIComponent(id)}`);
+        }
+        if (publish) await apiRequest(`/posts/${id}/publish`, { method:"PATCH", body:JSON.stringify({publish:true}) });
         show(publish ? "Publicación publicada correctamente." : "Borrador guardado correctamente.", "success");
       } catch (error) { show(error.message, "danger"); }
       finally { button.disabled=false; }

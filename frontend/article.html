@@ -25,13 +25,15 @@
         document.title=`${post.title} | CMS Blogs`;
         articleContent.classList.remove("d-none");
         articleContent.innerHTML=`
-          ${post.coverUrl?`<img src="${escapeHtml(post.coverUrl)}" class="w-100 rounded mb-4" style="max-height:420px;object-fit:cover" alt="">`:""}
+          <div class="article-cover" aria-hidden="true">
+            ${post.coverUrl?`<img src="${escapeHtml(post.coverUrl)}" alt="">`:""}
+          </div>
           <span class="text-primary">${escapeHtml(post.categoryId?.name||"General")}</span>
           <h1 class="mt-2">${escapeHtml(post.title)}</h1>
           <p class="muted">Por <a href="/author.html?username=${encodeURIComponent(post.authorId?.username||"")}">${escapeHtml(post.authorId?.name||"Autor")}</a> · ${post.publishedAt?new Date(post.publishedAt).toLocaleDateString("es"):""}</p>
           <div class="mb-4">${post.content||""}</div>
           <div class="d-flex align-items-center gap-3 border-top pt-3">
-            <button id="likeButton" class="btn btn-outline-danger" type="button" aria-label="Reaccionar con me gusta">♥ Me gusta (<span id="likeCount">${payload.reactions}</span>)</button>
+            <button id="likeButton" class="btn btn-outline-danger" type="button" aria-label="Reaccionar con me gusta">♥ Me gusta (<span id="likeCount">${post.metrics.likesCount}</span>)</button>
           </div>
           <h2 class="h4 mt-5">Comentarios</h2>
           <form id="commentForm" class="mb-4">
@@ -39,7 +41,7 @@
             <textarea id="commentBody" class="form-control mb-2" maxlength="1000" rows="3" required></textarea>
             <button class="btn btn-primary" type="submit">Comentar</button>
           </form>
-          <div id="comments">${payload.comments.map((comment)=>`
+          <div id="comments">${post.comments.map((comment)=>`
             <div class="border-bottom py-3"><strong>${escapeHtml(comment.authorId?.name||"Usuario")}</strong><p class="mb-0">${escapeHtml(comment.body)}</p></div>`).join("")||'<p class="muted">No hay comentarios.</p>'}</div>
           <details class="mt-4">
             <summary>Reportar este artículo</summary>
@@ -49,6 +51,8 @@
               <button class="btn btn-outline-secondary" type="submit">Enviar reporte</button>
             </form>
           </details>`;
+        const coverImage = articleContent.querySelector(".article-cover img");
+        if (coverImage) coverImage.addEventListener("error", () => coverImage.remove(), { once: true });
         likeButton.addEventListener("click", toggleReaction);
         commentForm.addEventListener("submit", (event)=>addComment(event,post._id));
         reportForm.addEventListener("submit", (event)=>reportPost(event,post._id));

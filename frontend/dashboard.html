@@ -64,17 +64,23 @@
       const user = requireAuth();
       if (!user) return;
       document.getElementById("welcomeTitle").textContent = `Hola, ${user.name}`;
-      if (user.role === "administrador") document.getElementById("adminLink").classList.remove("d-none");
+      if (user.role === "admin") document.getElementById("adminLink").classList.remove("d-none");
       try {
         const payload = await apiRequest("/me/dashboard");
         const data = payload.data;
-        document.getElementById("draftCount").textContent = data.posts.drafts;
-        document.getElementById("publishedCount").textContent = data.posts.published;
-        document.getElementById("commentCount").textContent = data.comments;
-        document.getElementById("reactionCount").textContent = data.reactions;
-        if (data.recentPosts.length) {
-          document.getElementById("recentPosts").innerHTML = data.recentPosts.map((post) =>
-            `<div class="border-bottom py-3"><strong>${escapeHtml(post.title || "Sin título")}</strong><div class="small muted">${post.status}</div></div>`
+        document.getElementById("draftCount").textContent = data.summary.posts.draft;
+        document.getElementById("publishedCount").textContent = data.summary.posts.published;
+        document.getElementById("commentCount").textContent = data.summary.comments.total;
+        document.getElementById("reactionCount").textContent = data.summary.reactions.totalLikes;
+        const recentPosts = [
+          ...data.recentPublishedPosts.map((post) => ({ ...post, displayStatus: "Publicado" })),
+          ...data.recentDrafts.map((post) => ({ ...post, displayStatus: "Borrador" }))
+        ]
+          .sort((a, b) => new Date(b.updatedAt || b.publishedAt) - new Date(a.updatedAt || a.publishedAt))
+          .slice(0, 5);
+        if (recentPosts.length) {
+          document.getElementById("recentPosts").innerHTML = recentPosts.map((post) =>
+            `<div class="border-bottom py-3"><strong>${escapeHtml(post.title || "Sin título")}</strong><div class="small muted">${post.displayStatus}</div></div>`
           ).join("");
         }
         document.getElementById("dashboardLoading").classList.add("d-none");

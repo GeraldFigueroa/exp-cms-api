@@ -16,7 +16,7 @@ flowchart LR
     Models --> Mongo[(MongoDB)]
 ```
 
-La separación controlador/servicio es el diseño lógico para mantener la API modular. En la aplicación consolidada, varios controladores y reglas de negocio permanecen dentro de sus módulos de rutas; las entregas API duplicadas del equipo sí contienen carpetas `controllers` y `services`, pero no se copiaron como una segunda aplicación por sus diferentes roles y estados.
+La aplicación activa sigue el flujo de la arquitectura en capas que aparece en el diagrama. `index.js` registra las rutas de `routes/`, sirve el frontend estático desde `frontend/` y conecta la aplicación con MongoDB mediante `config/database.js`. Los roles de la API son `reader`, `author` y `admin`; los estados de publicación son `draft`, `published`, `archived` y `hidden`.
 
 ## Diagrama de entidades
 

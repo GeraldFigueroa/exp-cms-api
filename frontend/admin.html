@@ -82,7 +82,7 @@
   <script src="/js/auth.js"></script>
   <script>
     async function loadAdmin() {
-      if (!requireAuth("administrador")) return;
+      if (!requireAuth("admin")) return;
       try {
         const [metrics, users, categories, blogs, posts, comments, reports] = await Promise.all([
           apiRequest("/admin/metrics"),
@@ -93,10 +93,10 @@
           apiRequest("/admin/comments"),
           apiRequest("/admin/reports")
         ]);
-        document.getElementById("metricUsers").textContent = metrics.data.users;
-        document.getElementById("metricBlogs").textContent = metrics.data.blogs;
-        document.getElementById("metricPosts").textContent = metrics.data.posts;
-        document.getElementById("metricComments").textContent = metrics.data.comments;
+        document.getElementById("metricUsers").textContent = metrics.data.users.byStatus.total;
+        document.getElementById("metricBlogs").textContent = metrics.data.blogs.total;
+        document.getElementById("metricPosts").textContent = metrics.data.posts.total;
+        document.getElementById("metricComments").textContent = metrics.data.comments.total;
         document.getElementById("usersTable").innerHTML = users.data.map((user) =>
           `<tr><td>${escapeHtml(user.name)}</td><td>@${escapeHtml(user.username)}</td><td>${escapeHtml(user.role)}</td><td>${escapeHtml(user.status)}</td><td><button class="btn btn-outline-${user.status === "active" ? "danger" : "success"} btn-sm" onclick="setUserStatus('${user._id}','${user.status === "active" ? "inactive" : "active"}')">${user.status === "active" ? "Desactivar" : "Activar"}</button></td></tr>`
         ).join("");
@@ -115,7 +115,7 @@
           `<tr><td>${escapeHtml(blog.name)}</td><td>${escapeHtml(blog.ownerId?.name || "Sin propietario")}</td><td>${escapeHtml(blog.status)}</td><td><button class="btn btn-outline-${blog.status === "active" ? "danger" : "success"} btn-sm" onclick="setBlogStatus('${blog._id}','${blog.status === "active" ? "inactive" : "active"}')">${blog.status === "active" ? "Desactivar" : "Activar"}</button></td></tr>`
         ).join("");
         document.getElementById("postsTable").innerHTML = posts.data.map((post) =>
-          `<tr><td>${escapeHtml(post.title || "Sin título")}</td><td>${escapeHtml(post.authorId?.name || "Desconocido")}</td><td>${escapeHtml(post.status)}</td><td><div class="d-flex gap-1"><button class="btn btn-outline-success btn-sm" onclick="setPostStatus('${post._id}','publicado')">Publicar</button><button class="btn btn-outline-danger btn-sm" onclick="setPostStatus('${post._id}','archivado')">Archivar</button></div></td></tr>`
+          `<tr><td>${escapeHtml(post.title || "Sin título")}</td><td>${escapeHtml(post.authorId?.name || "Desconocido")}</td><td>${escapeHtml(post.status)}</td><td><div class="d-flex gap-1"><button class="btn btn-outline-success btn-sm" onclick="setPostStatus('${post._id}','published')">Publicar</button><button class="btn btn-outline-danger btn-sm" onclick="setPostStatus('${post._id}','archived')">Archivar</button></div></td></tr>`
         ).join("");
         document.getElementById("commentsTable").innerHTML = comments.data.map((comment) =>
           `<tr><td>${escapeHtml(comment.body)}</td><td>${escapeHtml(comment.authorId?.name || "Desconocido")}</td><td>${escapeHtml(comment.status)}</td><td><div class="d-flex gap-1"><button class="btn btn-outline-success btn-sm" onclick="setCommentStatus('${comment._id}','visible')">Visible</button><button class="btn btn-outline-danger btn-sm" onclick="setCommentStatus('${comment._id}','hidden')">Ocultar</button></div></td></tr>`

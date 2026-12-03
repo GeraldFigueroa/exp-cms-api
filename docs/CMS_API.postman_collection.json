@@ -27,7 +27,7 @@
           "request": {
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"email\": \"hector@cms.local\",\n  \"password\": \"Prueba123!\"\n}" },
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"autor@cms.unah.edu.hn\",\n  \"password\": \"Autor2026secure\"\n}" },
             "url": "{{baseUrl}}/api/auth/login"
           }
         },
@@ -46,8 +46,8 @@
       "item": [
         { "name": "Listar publicaciones públicas", "request": { "method": "GET", "url": "{{baseUrl}}/api/posts?page=1&limit=9" } },
         { "name": "Buscar por categoría", "request": { "method": "GET", "url": "{{baseUrl}}/api/posts?category=bases-de-datos" } },
-        { "name": "Consultar blog", "request": { "method": "GET", "url": "{{baseUrl}}/api/blogs/bitacora-hector" } },
-        { "name": "Detalle público", "request": { "method": "GET", "url": "{{baseUrl}}/api/posts/bienvenida-al-cms" } },
+        { "name": "Consultar blog", "request": { "method": "GET", "url": "{{baseUrl}}/api/blogs/ingenieria-conocimiento-unah" } },
+        { "name": "Detalle público", "request": { "method": "GET", "url": "{{baseUrl}}/api/posts/introduccion-arquitectura-cms-express" } },
         { "name": "Comentarios públicos", "request": { "method": "GET", "url": "{{baseUrl}}/api/posts/{{postId}}/comments?page=1&limit=20" } },
         { "name": "Reportar publicación", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"targetType\": \"post\",\n  \"targetId\": \"{{postId}}\",\n  \"reason\": \"Motivo de prueba para revisión\"\n}" }, "url": "{{baseUrl}}/api/reports" } },
         { "name": "Mis publicaciones", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/api/me/posts" } },

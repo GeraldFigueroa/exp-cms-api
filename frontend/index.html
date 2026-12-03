@@ -50,7 +50,11 @@
             option.textContent = category.name;
             document.getElementById("categoryFilter").appendChild(option);
           });
-        } catch {}
+        } catch (error) {
+          const alert = document.getElementById("homeAlert");
+          alert.textContent = error.message;
+          alert.className = "alert alert-warning";
+        }
       }
       async function loadPosts(page = 1) {
         currentPage = page;
@@ -74,7 +78,9 @@
           grid.innerHTML = payload.data.map((post) => `
             <div class="col-md-6 col-lg-4">
               <article class="card h-100 overflow-hidden">
-                ${post.coverUrl ? `<img src="${escapeHtml(post.coverUrl)}" class="w-100" style="height:180px;object-fit:cover" alt="">` : ""}
+                <div class="post-cover" aria-hidden="true">
+                  ${post.coverUrl ? `<img src="${escapeHtml(post.coverUrl)}" class="post-cover-image" alt="">` : ""}
+                </div>
                 <div class="p-4">
                   <span class="small text-primary">${escapeHtml(post.categoryId?.name || "General")}</span>
                   <h2 class="h5 mt-2"><a class="text-decoration-none text-dark" href="/article.html?slug=${encodeURIComponent(post.slug)}">${escapeHtml(post.title)}</a></h2>
@@ -83,6 +89,9 @@
                 </div>
               </article>
             </div>`).join("");
+          grid.querySelectorAll(".post-cover-image").forEach((image) => {
+            image.addEventListener("error", () => image.remove(), { once: true });
+          });
           renderPagination(payload.pagination);
         } catch (error) {
           document.getElementById("postsLoading").classList.add("d-none");
@@ -94,7 +103,7 @@
       function renderPagination(pagination) {
         const list = document.getElementById("pagination");
         list.innerHTML = "";
-        for (let page = 1; page <= pagination.pages; page++) {
+        for (let page = 1; page <= pagination.totalPages; page++) {
           const item = document.createElement("li");
           item.className = `page-item ${page === pagination.page ? "active" : ""}`;
           item.innerHTML = `<button class="page-link" type="button">${page}</button>`;

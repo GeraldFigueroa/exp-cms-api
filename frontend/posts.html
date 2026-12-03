@@ -13,9 +13,9 @@
     <h1 class="h2 mt-3">Mis publicaciones</h1>
     <div class="d-flex gap-2 mb-3">
       <button class="btn btn-outline-primary" onclick="loadPosts()">Todas</button>
-      <button class="btn btn-outline-primary" onclick="loadPosts('borrador')">Borradores</button>
-      <button class="btn btn-outline-primary" onclick="loadPosts('publicado')">Publicadas</button>
-      <button class="btn btn-outline-primary" onclick="loadPosts('archivado')">Archivadas</button>
+      <button class="btn btn-outline-primary" onclick="loadPosts('draft')">Borradores</button>
+      <button class="btn btn-outline-primary" onclick="loadPosts('published')">Publicadas</button>
+      <button class="btn btn-outline-primary" onclick="loadPosts('archived')">Archivadas</button>
     </div>
     <div id="postAlert" class="alert d-none"></div>
     <div id="postList" class="row g-3"></div>
@@ -40,9 +40,9 @@
             <p class="muted small">${escapeHtml(post.excerpt || "Sin resumen")}</p>
             <div class="d-flex gap-2">
               <a class="btn btn-outline-primary btn-sm" href="/editor.html?id=${post._id}">Editar</a>
-              ${post.status !== "publicado" ? `<button class="btn btn-primary btn-sm" onclick="publish('${post._id}')">Publicar</button>` : ""}
-              ${post.status === "publicado" ? `<button class="btn btn-outline-secondary btn-sm" onclick="unpublish('${post._id}')">Despublicar</button>` : ""}
-              ${post.status !== "archivado" ? `<button class="btn btn-outline-danger btn-sm" onclick="archivePost('${post._id}')">Archivar</button>` : ""}
+              ${post.status === "draft" || post.status === "archived" ? `<button class="btn btn-primary btn-sm" onclick="publish('${post._id}')">Publicar</button>` : ""}
+              ${post.status === "published" ? `<button class="btn btn-outline-secondary btn-sm" onclick="unpublish('${post._id}')">Despublicar</button>` : ""}
+              ${post.status !== "archived" && post.status !== "hidden" ? `<button class="btn btn-outline-danger btn-sm" onclick="archivePost('${post._id}')">Archivar</button>` : ""}
             </div>
           </article></div>`).join("") : `<div class="empty-state w-100">No hay publicaciones en este estado.</div>`;
       } catch (error) { show(error.message); }
@@ -52,7 +52,7 @@
       catch (error) { show(error.message); }
     }
     async function unpublish(id) {
-      try { await apiRequest(`/posts/${id}/publish`, { method:"PATCH", body:JSON.stringify({published:false}) }); loadPosts(); }
+      try { await apiRequest(`/posts/${id}/publish`, { method:"PATCH", body:JSON.stringify({publish:false}) }); loadPosts(); }
       catch (error) { show(error.message); }
     }
     async function archivePost(id) {
@@ -76,7 +76,7 @@
     }
     async function moderateComment(id, status) {
       try {
-        await apiRequest(`/comments/${id}/status`, { method:"PATCH", body:JSON.stringify({status}) });
+        await apiRequest(`/comments/${id}`, { method:"PATCH", body:JSON.stringify({status}) });
         await loadOwnComments();
       } catch (error) {
         show(error.message);

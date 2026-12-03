@@ -16,7 +16,7 @@
       <form id="blogForm">
         <div class="mb-3"><label class="form-label" for="blogName">Nombre</label><input class="form-control" id="blogName" maxlength="100" required></div>
         <div class="mb-3"><label class="form-label" for="blogDescription">Descripción</label><textarea class="form-control" id="blogDescription" maxlength="500" rows="4"></textarea></div>
-        <div class="mb-3"><label class="form-label" for="blogSlug">URL amigable</label><input class="form-control" id="blogSlug" pattern="[a-z0-9-]+" maxlength="100"></div>
+        <div class="mb-3"><label class="form-label" for="blogSlug">URL amigable</label><input class="form-control" id="blogSlug" pattern="(?:[a-z0-9]|-)+" maxlength="100"></div>
         <div class="mb-3"><label class="form-label" for="blogCover">URL de portada</label><input class="form-control" id="blogCover" type="url"></div>
         <button id="saveBlog" class="btn btn-primary" type="submit">Guardar blog</button>
       </form>
@@ -28,13 +28,14 @@
     async function loadBlog() {
       if (!requireAuth()) return;
       try {
-        const dashboard = await apiRequest("/me/dashboard");
-        if (dashboard.data.blog) {
-          blogId = dashboard.data.blog._id;
-          blogName.value = dashboard.data.blog.name || "";
-          blogDescription.value = dashboard.data.blog.description || "";
-          blogSlug.value = dashboard.data.blog.slug || "";
-          blogCover.value = dashboard.data.blog.coverUrl || "";
+        const response = await apiRequest("/me/blogs");
+        const blog = response.data[0];
+        if (blog) {
+          blogId = blog._id;
+          blogName.value = blog.name || "";
+          blogDescription.value = blog.description || "";
+          blogSlug.value = blog.slug || "";
+          blogCover.value = blog.coverUrl || "";
         }
       } catch (error) { show(error.message, "danger"); }
     }

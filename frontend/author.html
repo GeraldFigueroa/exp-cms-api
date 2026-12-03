@@ -24,16 +24,20 @@
     async function loadAuthor() {
       if (!username) return;
       try {
-        const payload = await apiRequest(`/authors/${encodeURIComponent(username)}`);
-        document.title = `${payload.data.name} | CMS Blogs`;
-        authorName.textContent = payload.data.name;
-        authorBio.textContent = payload.data.bio || "Sin biografía pública.";
-        if (payload.blog) {
+        const [profile, posts] = await Promise.all([
+          apiRequest(`/users/${encodeURIComponent(username)}`),
+          apiRequest(`/posts?author=${encodeURIComponent(username)}`)
+        ]);
+        const author = profile.data.author;
+        document.title = `${author.name} | CMS Blogs`;
+        authorName.textContent = author.name;
+        authorBio.textContent = author.bio || "Sin biografía pública.";
+        if (profile.data.blogs.length) {
           authorBlog.classList.remove("d-none");
-          authorBlog.href = `/blog.html?slug=${encodeURIComponent(payload.blog.slug)}`;
-          authorBlog.textContent = `Ver ${payload.blog.name}`;
+          authorBlog.href = `/blog.html?slug=${encodeURIComponent(profile.data.blogs[0].slug)}`;
+          authorBlog.textContent = `Ver ${profile.data.blogs[0].name}`;
         }
-        authorPosts.innerHTML = payload.posts.length ? payload.posts.map((post) =>
+        authorPosts.innerHTML = posts.data.length ? posts.data.map((post) =>
           `<div class="col-md-6"><article class="card p-4 h-100"><span class="small text-primary">${escapeHtml(post.categoryId?.name || "General")}</span><h3 class="h5 mt-2"><a class="text-decoration-none text-dark" href="/article.html?slug=${encodeURIComponent(post.slug)}">${escapeHtml(post.title)}</a></h3><p class="muted small">${escapeHtml(post.excerpt || "")}</p></article></div>`
         ).join("") : `<div class="empty-state w-100">Este autor no tiene publicaciones públicas.</div>`;
       } catch (error) {
