@@ -1,6 +1,6 @@
 {
   "info": {
-    "_postman_id": "23b4c2f0-5f43-4e09-80b1-cc67761d41e9",
+    "_postman_id": "8f62b245-8c0e-4939-8a5f-7315139230b6",
     "name": "EXP-CMS API (pruebas completas)",
     "description": "Colección de pruebas de la API del CMS de Blogs Multiusuario (exp-cms-api).\n\nREQUISITOS\n1. Docker Desktop abierto y el backend arriba (docker compose up).\n2. Datos de prueba cargados: docker compose exec api npm run seed.\n\nCÓMO EJECUTARLA\n- Ejecuta la colección completa con el Collection Runner, en el orden de las carpetas (00 a 07). Cada carpeta deja guardadas variables (tokens, ids) que usan las siguientes.\n- Las variables viven en la colección: no necesitas un environment. baseUrl vale http://localhost:3000/api.\n- Cada ejecución crea una publicación y un autor nuevos con nombres únicos, así que se puede repetir.\n- El servidor limita a 30 intentos de autenticación por 15 minutos desde una misma IP; cada ejecución usa 5.\n\nCASOS OBLIGATORIOS (marcados [C1] a [C11] en los nombres)\nC1 registro con correo duplicado, C2 login incorrecto, C3 autor edita publicación ajena, C4 visitante consulta borrador, C5 guardar borrador, C6 publicar artículo válido, C7 publicar sin título/contenido, C8 comentar sin login, C9 reaccionar dos veces, C10 buscar por categoría, C11 administrador modera artículo.\nC12 (API no disponible) se prueba a mano en el navegador: detener el backend con docker compose stop api y recargar index.html; debe verse el error con el botón Reintentar.\n",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
@@ -1108,7 +1108,7 @@
                 "{{postId}}"
               ]
             },
-            "description": "RF-08 y RF-10: edición propia.",
+            "description": "RF-10: edición de una publicación propia.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -1157,7 +1157,7 @@
                 "{{postSlug}}"
               ]
             },
-            "description": "RF-10: editar no debe borrar la fecha original de publicación.",
+            "description": "RF-09 y RF-10: editar no debe borrar la fecha original de publicación.",
             "auth": {
               "type": "noauth"
             }
