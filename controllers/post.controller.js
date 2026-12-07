@@ -84,7 +84,9 @@ const cambiarEstadoPublicacion = async (req, res) => {
         res.status(200).json({
             success: true,
             status: 'success',
+
             message:mensaje,
+        main
             data: publicacion
         });
     } catch (error) {

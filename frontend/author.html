@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Perfil público | CMS Blogs</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header id="appNav" data-nav="public"></header>
+  <main class="container py-4 page-medium">
+    <div id="authorAlert" class="alert d-none"></div>
+    <header class="profile-head mb-5">
+      <span id="authorAvatar" class="avatar avatar-lg" aria-hidden="true">?</span>
+      <div class="flex-grow-1">
+        <span class="eyebrow">Autor</span>
+        <h1 id="authorName">Cargando…</h1>
+        <p id="authorBio" class="muted mb-2"></p>
+        <a id="authorBlog" class="btn btn-ghost btn-sm d-none" href="#">Ver blog</a>
+      </div>
+    </header>
+    <h2 class="h4 mb-3">Publicaciones</h2>
+    <div id="authorPosts" class="row g-4"></div>
+  </main>
+  <script src="/js/api.js"></script><script src="/js/ui.js"></script>
+  <script>
+    const username = new URLSearchParams(location.search).get("username");
+    const authorPosts = document.getElementById("authorPosts");
+
+    async function loadAuthor() {
+      authorPosts.innerHTML = skeletonCards(2);
+      if (!username) { authorPosts.innerHTML = ""; showAlert("authorAlert", "No se indicó el autor.", "warning"); return; }
+      try {
+        const [profile, posts] = await Promise.all([
+          apiRequest(`/users/${encodeURIComponent(username)}`),
+          apiRequest(`/posts?author=${encodeURIComponent(username)}`)
+        ]);
+        const author = profile.data.author;
+        document.title = `${author.name} | CMS Blogs`;
+        document.getElementById("authorName").textContent = author.name;
+        document.getElementById("authorBio").textContent = author.bio || "Sin biografía pública.";
+        const avatar = document.getElementById("authorAvatar");
+        avatar.textContent = initials(author.name);
+        if (author.avatarUrl) {
+          const image = new Image();
+          image.alt = "";
+          image.addEventListener("load", () => avatar.replaceChildren(image), { once: true });
+          image.src = author.avatarUrl;
+        }
+        if (profile.data.blogs.length) {
+          const blogLink = document.getElementById("authorBlog");
+          blogLink.classList.remove("d-none");
+          blogLink.href = `/blog.html?slug=${encodeURIComponent(profile.data.blogs[0].slug)}`;
+          blogLink.textContent = `Ver ${profile.data.blogs[0].name} →`;
+        }
+        authorPosts.innerHTML = posts.data.length ? posts.data.map((post) => {
+          const category = post.categoryId?.name || "General";
+          return `
+          <div class="col-md-6 reveal"><article class="card post-card h-100 overflow-hidden">
+            ${coverMarkup(post.coverUrl, category)}
+            <div class="p-4">
+              <div class="d-flex justify-content-between gap-2 mb-2"><span class="chip">${escapeHtml(category)}</span><span class="small muted">${formatDate(post.publishedAt)}</span></div>
+              <h3 class="h5 mt-1"><a class="stretched-title" href="/article.html?slug=${encodeURIComponent(post.slug)}">${escapeHtml(post.title)}</a></h3>
+              <p class="muted small mb-0">${escapeHtml(post.excerpt || "")}</p>
+            </div>
+          </article></div>`;
+        }).join("") : `<div class="col-12"><div class="empty-state"><strong>Sin publicaciones</strong>Este autor aún no tiene publicaciones públicas.</div></div>`;
+      } catch (error) {
+        authorPosts.innerHTML = "";
+        document.getElementById("authorName").textContent = "Autor no disponible";
+        showRetryAlert("authorAlert", error.message, loadAuthor);
+      }
+    }
+    loadAuthor();
+  </script>
+</body>
+</html>

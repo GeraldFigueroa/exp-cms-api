@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Configurar blog | CMS Blogs</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header id="appNav" data-nav="app"></header>
+  <main class="container py-4 page-narrow">
+    <div class="page-head">
+      <div>
+        <span class="eyebrow">Ajustes</span>
+        <h1>Configuración del blog</h1>
+      </div>
+      <a id="viewBlogLink" class="btn btn-ghost btn-sm d-none" href="#">Ver blog público</a>
+    </div>
+    <div id="blogAlert" class="alert d-none"></div>
+    <div class="card p-4 p-md-5">
+      <form id="blogForm">
+        <section class="form-section">
+          <h2 class="form-section-title">Identidad</h2>
+          <div class="mb-3">
+            <label class="form-label" for="blogName">Nombre</label>
+            <input class="form-control" id="blogName" maxlength="100" required>
+          </div>
+          <div>
+            <div class="d-flex justify-content-between align-items-center">
+              <label class="form-label" for="blogDescription">Descripción</label>
+              <span class="char-count" data-count-for="blogDescription"></span>
+            </div>
+            <textarea class="form-control" id="blogDescription" maxlength="500" rows="4" placeholder="¿De qué trata tu blog?"></textarea>
+          </div>
+        </section>
+        <section class="form-section">
+          <h2 class="form-section-title">Dirección y portada</h2>
+          <div class="mb-3">
+            <label class="form-label" for="blogSlug">URL amigable</label>
+            <div class="input-prefix">
+              <span aria-hidden="true">/blog.html?slug=</span>
+              <input class="form-control" id="blogSlug" pattern="(?:[a-z0-9]|-)+" maxlength="100" placeholder="mi-blog" aria-describedby="slugHint">
+            </div>
+            <p id="slugHint" class="form-hint mb-0">Solo minúsculas, números y guiones. Déjalo vacío para generarlo automáticamente.</p>
+          </div>
+          <div>
+            <label class="form-label" for="blogCover">URL de portada</label>
+            <input class="form-control" id="blogCover" type="url" placeholder="https://…">
+          </div>
+        </section>
+        <div class="form-actions">
+          <button id="saveBlog" class="btn btn-primary" type="submit">Guardar blog</button>
+        </div>
+      </form>
+    </div>
+  </main>
+  <script src="/js/api.js"></script><script src="/js/auth.js"></script><script src="/js/ui.js"></script>
+  <script>
+    let blogId = null;
+    const fields = {
+      name: document.getElementById("blogName"),
+      description: document.getElementById("blogDescription"),
+      slug: document.getElementById("blogSlug"),
+      coverUrl: document.getElementById("blogCover")
+    };
+
+    function updateViewLink(slug) {
+      const link = document.getElementById("viewBlogLink");
+      if (!slug) return;
+      link.href = `/blog.html?slug=${encodeURIComponent(slug)}`;
+      link.classList.remove("d-none");
+    }
+
+    async function loadBlog() {
+      if (!requireAuth()) return;
+      try {
+        const response = await apiRequest("/me/blogs");
+        const blog = response.data[0];
+        if (blog) {
+          blogId = blog._id;
+          Object.entries(fields).forEach(([key, input]) => { input.value = blog[key] || ""; });
+          updateViewLink(blog.slug);
+          refreshCharCounters();
+        }
+      } catch (error) { showRetryAlert("blogAlert", error.message, loadBlog); }
+    }
+
+    document.getElementById("blogForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!event.currentTarget.reportValidity()) return;
+      const button = document.getElementById("saveBlog");
+      button.disabled = true;
+      hideAlert("blogAlert");
+      const body = Object.fromEntries(Object.entries(fields).map(([key, input]) => [key, input.value]));
+      try {
+        const payload = blogId
+          ? await apiRequest(`/blogs/${blogId}`, { method: "PUT", body: JSON.stringify(body) })
+          : await apiRequest("/blogs", { method: "POST", body: JSON.stringify(body) });
+        blogId = payload.data._id;
+        if (payload.data.slug) { fields.slug.value = payload.data.slug; updateViewLink(payload.data.slug); }
+        notify("Blog guardado correctamente.");
+      } catch (error) { showAlert("blogAlert", error.message); }
+      finally { button.disabled = false; }
+    });
+    loadBlog();
+  </script>
+</body>
+</html>

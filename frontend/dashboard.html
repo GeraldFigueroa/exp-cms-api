@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Panel | CMS Blogs</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header id="appNav" data-nav="app"></header>
+  <main class="container py-4">
+    <div class="page-head">
+      <div>
+        <span class="eyebrow">Panel del autor</span>
+        <h1 id="welcomeTitle">Panel</h1>
+      </div>
+      <div class="d-flex gap-2">
+        <a id="adminLink" class="btn btn-ghost d-none" href="/admin.html">Administración</a>
+        <a class="btn btn-primary" href="/editor.html">Nueva publicación</a>
+      </div>
+    </div>
+    <div id="dashboardAlert" class="alert d-none" role="alert"></div>
+    <div id="dashboardLoading" class="card loading"><div class="spinner-border" role="status"><span class="visually-hidden">Cargando…</span></div></div>
+    <section id="dashboardContent" class="d-none">
+      <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3 reveal"><div class="stat-card"><span>Borradores</span><strong id="draftCount">0</strong></div></div>
+        <div class="col-6 col-lg-3 reveal"><div class="stat-card"><span>Publicados</span><strong id="publishedCount">0</strong></div></div>
+        <div class="col-6 col-lg-3 reveal"><div class="stat-card"><span>Comentarios</span><strong id="commentCount">0</strong></div></div>
+        <div class="col-6 col-lg-3 reveal"><div class="stat-card"><span>Me gusta</span><strong id="reactionCount">0</strong></div></div>
+      </div>
+      <div class="row g-3">
+        <div class="col-lg-8">
+          <div class="card p-4 h-100">
+            <div class="card-title-row">
+              <h2>Actividad reciente</h2>
+              <a class="small fw-semibold text-decoration-none" href="/posts.html">Ver todas →</a>
+            </div>
+            <ul id="recentPosts" class="row-list">
+              <li class="empty-state border-0 d-block">Aún no tienes publicaciones. <a href="/editor.html">Escribe la primera</a>.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="col-lg-4">
+          <div class="card p-4 h-100">
+            <div class="card-title-row"><h2>Accesos rápidos</h2></div>
+            <div class="d-grid gap-2">
+              <a class="btn btn-primary text-start" href="/editor.html">Crear publicación</a>
+              <a class="btn btn-ghost text-start" href="/posts.html">Mis publicaciones</a>
+              <a class="btn btn-ghost text-start" href="/blog-config.html">Configurar blog</a>
+              <a class="btn btn-ghost text-start" href="/profile.html">Editar perfil</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script src="/js/api.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/ui.js"></script>
+  <script>
+    async function loadDashboard() {
+      const user = requireAuth();
+      if (!user) return;
+      const firstName = String(user.name || "").split(" ")[0];
+      document.getElementById("welcomeTitle").innerHTML = `Hola, <span class="mark-hl">${escapeHtml(firstName)}</span>`;
+      if (user.role === "admin") document.getElementById("adminLink").classList.remove("d-none");
+      try {
+        const { data } = await apiRequest("/me/dashboard");
+        document.getElementById("draftCount").textContent = data.summary.posts.draft;
+        document.getElementById("publishedCount").textContent = data.summary.posts.published;
+        document.getElementById("commentCount").textContent = data.summary.comments.total;
+        document.getElementById("reactionCount").textContent = data.summary.reactions.totalLikes;
+        const recentPosts = [
+          ...data.recentPublishedPosts.map((post) => ({ ...post, status: "published" })),
+          ...data.recentDrafts.map((post) => ({ ...post, status: "draft" }))
+        ]
+          .sort((a, b) => new Date(b.updatedAt || b.publishedAt) - new Date(a.updatedAt || a.publishedAt))
+          .slice(0, 6);
+        if (recentPosts.length) {
+          document.getElementById("recentPosts").innerHTML = recentPosts.map((post) => `
+            <li>
+              <div class="min-w-0">
+                <a class="row-item-title" href="/editor.html?id=${encodeURIComponent(post._id)}">${escapeHtml(post.title || "Sin título")}</a>
+                <div class="small muted">Actualizado ${formatDate(post.updatedAt || post.publishedAt)}</div>
+              </div>
+              ${statusBadge(post.status)}
+            </li>`).join("");
+        }
+        document.getElementById("dashboardContent").classList.remove("d-none");
+      } catch (error) {
+        showRetryAlert("dashboardAlert", error.message, loadDashboard);
+      } finally {
+        document.getElementById("dashboardLoading").classList.add("d-none");
+      }
+    }
+    loadDashboard();
+  </script>
+</body>
+</html>

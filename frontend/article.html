@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Artículo | CMS Blogs</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header id="appNav" data-nav="public"></header>
+  <main class="container py-4" style="max-width: 820px">
+    <a class="back-link" href="/">← Todas las publicaciones</a>
+    <div id="articleAlert" class="alert d-none" role="alert" aria-live="polite"></div>
+    <div id="articleLoading" class="card loading"><div class="spinner-border" role="status"><span class="visually-hidden">Cargando…</span></div></div>
+    <article id="articleContent" class="d-none"></article>
+  </main>
+  <script src="/js/api.js"></script><script src="/js/auth.js"></script><script src="/js/ui.js"></script>
+  <script>
+    const slug = new URLSearchParams(location.search).get("slug");
+    const articleContent = document.getElementById("articleContent");
+    let currentPostId = null;
+    const heartIcon = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.6-10-9.2C.4 8.4 2.3 4 6.3 4c2.2 0 3.6 1.2 4.4 2.4h2.6C14.1 5.2 15.5 4 17.7 4c4 0 5.9 4.4 4.3 7.8C19.5 16.4 12 21 12 21z"/></svg>';
+
+    function commentMarkup(comment) {
+      const name = comment.authorId?.name || "Usuario";
+      return `
+        <div class="comment">
+          <span class="avatar avatar-sm" aria-hidden="true">${escapeHtml(initials(name))}</span>
+          <div class="comment-body">
+            <div class="d-flex flex-wrap align-items-baseline gap-2"><strong>${escapeHtml(name)}</strong><span class="small muted">${formatDate(comment.createdAt)}</span></div>
+            <p>${escapeHtml(comment.body)}</p>
+          </div>
+        </div>`;
+    }
+
+    async function loadArticle() {
+      if (!slug) {
+        document.getElementById("articleLoading").classList.add("d-none");
+        showAlert("articleAlert", "No se indicó qué artículo mostrar.", "warning");
+        return;
+      }
+      try {
+        const { data: post } = await apiRequest(`/posts/${encodeURIComponent(slug)}`);
+        currentPostId = post._id;
+        document.title = `${post.title} | CMS Blogs`;
+        const category = post.categoryId?.name || "General";
+        const authorName = post.authorId?.name || "Autor";
+        const comments = post.comments || [];
+        const tags = (post.tags || []).map((tag) => `<span class="tag">#${escapeHtml(tag)}</span>`).join(" ");
+        const loggedIn = Boolean(getToken());
+
+        articleContent.innerHTML = `
+          <header class="article-header">
+            <span class="chip">${escapeHtml(category)}</span>
+            <h1>${escapeHtml(post.title)}</h1>
+            ${post.excerpt ? `<p class="lead-excerpt">${escapeHtml(post.excerpt)}</p>` : ""}
+            <div class="byline mt-4">
+              <span class="avatar" aria-hidden="true">${escapeHtml(initials(authorName))}</span>
+              <div>
+                <a href="/author.html?username=${encodeURIComponent(post.authorId?.username || "")}">${escapeHtml(authorName)}</a>
+                <div class="small">${formatDate(post.publishedAt)}${post.blogId?.name ? ` · en <a href="/blog.html?slug=${encodeURIComponent(post.blogId.slug || "")}">${escapeHtml(post.blogId.name)}</a>` : ""}</div>
+              </div>
+            </div>
+          </header>
+          ${post.coverUrl ? coverMarkup(post.coverUrl, category, "article-cover") : ""}
+          <div class="prose mb-4">${post.content || ""}</div>
+          ${tags ? `<div class="d-flex flex-wrap gap-2 mb-4">${tags}</div>` : ""}
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 py-3 border-top border-bottom">
+            <button id="likeButton" class="btn btn-ghost reaction-btn" type="button" aria-pressed="${post.metrics?.likedByMe ? "true" : "false"}">
+              ${heartIcon}<span>Me gusta</span><span class="fw-bold" id="likeCount">${post.metrics?.likesCount ?? 0}</span>
+            </button>
+            <span class="small muted">${comments.length} comentario${comments.length === 1 ? "" : "s"}</span>
+          </div>
+
+          <section class="mt-5" aria-labelledby="commentsTitle">
+            <h2 id="commentsTitle" class="h4 mb-3">Comentarios</h2>
+            ${loggedIn ? `
+            <form id="commentForm" class="card p-3 mb-3">
+              <label class="visually-hidden" for="commentBody">Escribe un comentario</label>
+              <textarea id="commentBody" class="form-control border-0 mb-2" maxlength="1000" rows="3" placeholder="Comparte tu opinión…" required></textarea>
+              <div class="d-flex justify-content-between align-items-center">
+                <span class="char-count" data-count-for="commentBody"></span>
+                <button class="btn btn-primary btn-sm" type="submit">Comentar</button>
+              </div>
+            </form>` : `
+            <div class="card p-3 mb-3 d-flex flex-row flex-wrap align-items-center justify-content-between gap-2">
+              <span class="muted small">Inicia sesión para comentar y reaccionar.</span>
+              <a class="btn btn-primary btn-sm" href="/login.html">Ingresar</a>
+            </div>`}
+            <div id="comments">${comments.map(commentMarkup).join("") || '<p class="muted">Sé el primero en comentar.</p>'}</div>
+          </section>
+
+          ${loggedIn ? `
+          <details class="report mt-5">
+            <summary>Reportar este artículo</summary>
+            <form id="reportForm" class="mt-3">
+              <label class="form-label" for="reportReason">Motivo (mínimo 5 caracteres)</label>
+              <textarea id="reportReason" class="form-control mb-2" minlength="5" maxlength="1000" rows="3" required></textarea>
+              <button class="btn btn-ghost btn-sm" type="submit">Enviar reporte</button>
+            </form>
+          </details>` : ""}`;
+
+        document.getElementById("likeButton").addEventListener("click", toggleReaction);
+        document.getElementById("commentForm")?.addEventListener("submit", addComment);
+        document.getElementById("reportForm")?.addEventListener("submit", reportPost);
+        bindCharCounters();
+        articleContent.classList.remove("d-none");
+      } catch (error) {
+        showRetryAlert("articleAlert", error.message, loadArticle);
+      } finally {
+        document.getElementById("articleLoading").classList.add("d-none");
+      }
+    }
+
+    async function toggleReaction() {
+      if (!getToken()) { location.href = "/login.html"; return; }
+      const button = document.getElementById("likeButton");
+      button.disabled = true;
+      try {
+        await apiRequest(`/posts/${currentPostId}/reactions`, { method: "POST", body: "{}" });
+        await loadArticle();
+      } catch (error) {
+        notify(error.message, "danger");
+        button.disabled = false;
+      }
+    }
+
+    async function addComment(event) {
+      event.preventDefault();
+      const input = document.getElementById("commentBody");
+      if (!input.value.trim()) return;
+      try {
+        await apiRequest(`/posts/${currentPostId}/comments`, { method: "POST", body: JSON.stringify({ body: input.value }) });
+        notify("Comentario publicado.");
+        await loadArticle();
+      } catch (error) { notify(error.message, "danger"); }
+    }
+
+    async function reportPost(event) {
+      event.preventDefault();
+      const form = event.currentTarget;
+      if (!form.reportValidity()) return;
+      try {
+        await apiRequest("/reports", {
+          method: "POST",
+          body: JSON.stringify({ targetType: "post", targetId: currentPostId, reason: document.getElementById("reportReason").value })
+        });
+        form.reset();
+        form.closest("details").open = false;
+        notify("Reporte enviado para revisión.");
+      } catch (error) { notify(error.message, "danger"); }
+    }
+
+    loadArticle();
+  </script>
+</body>
+</html>

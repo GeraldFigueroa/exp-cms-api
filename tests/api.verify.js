@@ -23,9 +23,12 @@ const {
     validarEmail,
     validarUsername,
     validarPassword,
+    validarLongitudTexto,
     validarUrlImagen
 } = require('../utils/validators');
 const { validarRequisitosParaPublicar } = require('../services/post.service');
+const postController = require('../controllers/post.controller');
+const postService = require('../services/post.service');
 const app = require('../index');
 
 const realizarPeticionHttp = (puerto, { method = 'GET', path = '/', headers = {}, body = null }) => {
@@ -106,10 +109,28 @@ async function ejecutarVerificaciones() {
     assert.strictEqual(validarEmail('  Usuario@UNAH.edu.hn '), 'usuario@unah.edu.hn');
     assert.strictEqual(validarUsername('Autor_UNAH-26'), 'autor_unah-26');
     assert.doesNotThrow(() => validarPassword('Segura2026'));
+    assert.throws(() => validarPassword('Corta1'), /entre 8 y 128/i);
+    assert.throws(() => validarPassword(`${'A'.repeat(128)}1`), /entre 8 y 128/i);
+    assert.strictEqual(validarLongitudTexto('a'.repeat(500), { campo: 'bio', min: 1, max: 500 }).length, 500);
+    assert.throws(() => validarLongitudTexto('a'.repeat(501), { campo: 'bio', max: 500 }), /no puede superar/i);
     assert.throws(() => validarUrlImagen('https://sitio.com/malicioso.svg', 'avatarUrl'), /SVG/i);
     assert.strictEqual(
         validarUrlImagen('https://cdn.sitio.com/portada.webp', 'coverUrl'),
         'https://cdn.sitio.com/portada.webp'
+    );
+    assert.throws(
+        () => validarUrlImagen('https://cdn.sitio.com/portada.webp', 'coverUrl', { mimeType: 'image/svg+xml' }),
+        /tipo de imagen no permitido/i
+    );
+    const limiteImagen = Number(process.env.MAX_IMAGE_SIZE_BYTES) || 2 * 1024 * 1024;
+    assert.throws(
+        () => validarUrlImagen('https://cdn.sitio.com/portada.webp', 'coverUrl', { sizeBytes: limiteImagen + 1 }),
+        /excede el límite/i
+    );
+    const base64SobreLimite = 'A'.repeat(Math.ceil(((limiteImagen + 1) * 4) / 3));
+    assert.throws(
+        () => validarUrlImagen(`data:image/png;base64,${base64SobreLimite}`, 'coverUrl'),
+        /supera el tamaño máximo/i
     );
     assert.throws(() => validarRequisitosParaPublicar('Corto', '<p>Muy breve</p>'), /al menos/i);
     assert.doesNotThrow(() =>
@@ -119,11 +140,48 @@ async function ejecutarVerificaciones() {
         )
     );
 
-    console.log('6. Verificando servidor HTTP Express, cabeceras de seguridad y códigos HTTP...');
+    console.log('6. Verificando respuesta exitosa al publicar un artículo...');
+    const cambiarEstadoOriginal = postService.cambiarEstadoPublicacion;
+    const publicacionPublicada = { _id: '507f1f77bcf86cd799439033', status: 'published' };
+    postService.cambiarEstadoPublicacion = async () => publicacionPublicada;
+    const respuestaPublicacion = {
+        statusCode: null,
+        body: null,
+        status(code) {
+            this.statusCode = code;
+            return this;
+        },
+        json(body) {
+            this.body = body;
+            return this;
+        }
+    };
+    try {
+        await postController.cambiarEstadoPublicacion(
+            { params: { id: publicacionPublicada._id }, user: { role: 'author' }, body: { publish: true } },
+            respuestaPublicacion
+        );
+        assert.strictEqual(respuestaPublicacion.statusCode, 200);
+        assert.strictEqual(respuestaPublicacion.body.message, 'Artículo publicado correctamente');
+        assert.strictEqual(respuestaPublicacion.body.data, publicacionPublicada);
+    } finally {
+        postService.cambiarEstadoPublicacion = cambiarEstadoOriginal;
+    }
+
+    console.log('7. Verificando servidor HTTP Express, cabeceras de seguridad y códigos HTTP...');
     const servidor = app.listen(0);
     const { port } = servidor.address();
 
     try {
+        const resHome = await realizarPeticionHttp(port, { method: 'GET', path: '/' });
+        assert.strictEqual(resHome.statusCode, 200);
+        assert.match(resHome.headers['content-type'], /text\/html/);
+        assert.ok(resHome.raw.includes('Ideas que encuentran lectores'));
+
+        const resStyles = await realizarPeticionHttp(port, { method: 'GET', path: '/styles.css' });
+        assert.strictEqual(resStyles.statusCode, 200);
+        assert.match(resStyles.headers['content-type'], /text\/css/);
+
         // Health check 200
         const resHealth = await realizarPeticionHttp(port, { method: 'GET', path: '/api/health' });
         assert.strictEqual(resHealth.statusCode, 200);

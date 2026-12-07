@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Perfil | CMS Blogs</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header id="appNav" data-nav="app"></header>
+  <main class="container py-4 page-narrow">
+    <div class="page-head">
+      <div>
+        <span class="eyebrow">Cuenta</span>
+        <h1>Perfil del autor</h1>
+      </div>
+      <a id="publicProfileLink" class="btn btn-ghost btn-sm d-none" href="#">Ver perfil público</a>
+    </div>
+    <div id="profileAlert" class="alert d-none" role="alert"></div>
+    <div class="card p-4 p-md-5">
+      <div class="d-flex align-items-center gap-3 mb-4">
+        <span id="avatarPreview" class="avatar avatar-lg" aria-hidden="true">?</span>
+        <div>
+          <strong id="profileHeading" class="d-block h5 mb-0">—</strong>
+          <span id="profileUsername" class="small muted"></span>
+        </div>
+      </div>
+      <form id="profileForm" novalidate>
+        <div class="mb-3">
+          <label class="form-label" for="profileName">Nombre público</label>
+          <input class="form-control" id="profileName" name="name" maxlength="80" required>
+        </div>
+        <div class="mb-3">
+          <div class="d-flex justify-content-between align-items-center">
+            <label class="form-label" for="profileBio">Biografía</label>
+            <span class="char-count" data-count-for="profileBio"></span>
+          </div>
+          <textarea class="form-control" id="profileBio" name="bio" maxlength="500" rows="4" placeholder="Cuéntales a tus lectores quién eres"></textarea>
+        </div>
+        <div>
+          <label class="form-label" for="profileAvatar">URL del avatar</label>
+          <input class="form-control" id="profileAvatar" name="avatarUrl" type="url" placeholder="https://…">
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" id="saveProfile" type="submit">Guardar cambios</button>
+        </div>
+      </form>
+    </div>
+  </main>
+  <script src="/js/api.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/ui.js"></script>
+  <script>
+    function renderAvatar() {
+      const name = document.getElementById("profileName").value;
+      const url = document.getElementById("profileAvatar").value.trim();
+      const avatar = document.getElementById("avatarPreview");
+      avatar.textContent = initials(name);
+      if (url) {
+        const image = new Image();
+        image.alt = "";
+        image.addEventListener("load", () => avatar.replaceChildren(image), { once: true });
+        image.src = url;
+      }
+      document.getElementById("profileHeading").textContent = name || "—";
+    }
+
+    async function loadProfile() {
+      if (!requireAuth()) return;
+      try {
+        const { data } = await apiRequest("/auth/me");
+        document.getElementById("profileName").value = data.name || "";
+        document.getElementById("profileBio").value = data.bio || "";
+        document.getElementById("profileAvatar").value = data.avatarUrl || "";
+        if (data.username) {
+          document.getElementById("profileUsername").textContent = `@${data.username}`;
+          const link = document.getElementById("publicProfileLink");
+          link.href = `/author.html?username=${encodeURIComponent(data.username)}`;
+          link.classList.remove("d-none");
+        }
+        refreshCharCounters();
+        renderAvatar();
+      } catch (error) {
+        showRetryAlert("profileAlert", error.message, loadProfile);
+      }
+    }
+
+    document.getElementById("profileName").addEventListener("input", renderAvatar);
+    document.getElementById("profileAvatar").addEventListener("change", renderAvatar);
+    document.getElementById("profileForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!event.currentTarget.reportValidity()) return;
+      const button = document.getElementById("saveProfile");
+      button.disabled = true;
+      hideAlert("profileAlert");
+      try {
+        const payload = await apiRequest("/auth/me", {
+          method: "PUT",
+          body: JSON.stringify({
+            name: document.getElementById("profileName").value,
+            bio: document.getElementById("profileBio").value,
+            avatarUrl: document.getElementById("profileAvatar").value
+          })
+        });
+        setSession(getToken(), { ...getUser(), name: payload.data.name });
+        renderNav();
+        notify("Perfil actualizado correctamente.");
+      } catch (error) {
+        showAlert("profileAlert", error.message);
+      } finally {
+        button.disabled = false;
+      }
+    });
+    loadProfile();
+  </script>
+</body>
+</html>

@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Administración | CMS Blogs</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header id="appNav" data-nav="app"></header>
+  <main class="container py-4">
+    <div class="page-head">
+      <div>
+        <span class="eyebrow">Administración</span>
+        <h1>Panel administrativo</h1>
+      </div>
+    </div>
+    <div id="adminAlert" class="alert d-none" role="alert"></div>
+    <div id="adminLoading" class="card loading"><div class="spinner-border" role="status"><span class="visually-hidden">Cargando…</span></div></div>
+    <section id="adminContent" class="d-none">
+      <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3"><div class="stat-card"><span>Usuarios</span><strong id="metricUsers">0</strong></div></div>
+        <div class="col-6 col-lg-3"><div class="stat-card"><span>Blogs</span><strong id="metricBlogs">0</strong></div></div>
+        <div class="col-6 col-lg-3"><div class="stat-card"><span>Publicaciones</span><strong id="metricPosts">0</strong></div></div>
+        <div class="col-6 col-lg-3"><div class="stat-card"><span>Comentarios</span><strong id="metricComments">0</strong></div></div>
+      </div>
+
+      <div class="card p-3 p-md-4">
+        <div class="tabbar" role="tablist" aria-label="Secciones de administración">
+          <button role="tab" id="tab-users" aria-controls="panel-users" aria-selected="true" data-tab="users">Usuarios<span class="tab-count" id="countUsers">0</span></button>
+          <button role="tab" id="tab-posts" aria-controls="panel-posts" aria-selected="false" tabindex="-1" data-tab="posts">Publicaciones<span class="tab-count" id="countPosts">0</span></button>
+          <button role="tab" id="tab-comments" aria-controls="panel-comments" aria-selected="false" tabindex="-1" data-tab="comments">Comentarios<span class="tab-count" id="countComments">0</span></button>
+          <button role="tab" id="tab-reports" aria-controls="panel-reports" aria-selected="false" tabindex="-1" data-tab="reports">Reportes<span class="tab-count" id="countReports">0</span></button>
+          <button role="tab" id="tab-blogs" aria-controls="panel-blogs" aria-selected="false" tabindex="-1" data-tab="blogs">Blogs<span class="tab-count" id="countBlogs">0</span></button>
+          <button role="tab" id="tab-categories" aria-controls="panel-categories" aria-selected="false" tabindex="-1" data-tab="categories">Categorías<span class="tab-count" id="countCategories">0</span></button>
+        </div>
+
+        <div role="tabpanel" id="panel-users" aria-labelledby="tab-users">
+          <div class="table-wrap"><table class="table align-middle">
+            <thead><tr><th>Nombre</th><th>Usuario</th><th>Rol</th><th>Estado</th><th class="text-end">Acción</th></tr></thead>
+            <tbody id="usersTable"></tbody>
+          </table></div>
+        </div>
+        <div role="tabpanel" id="panel-posts" aria-labelledby="tab-posts" hidden>
+          <div class="table-wrap"><table class="table align-middle">
+            <thead><tr><th>Título</th><th>Autor</th><th>Estado</th><th class="text-end">Acción</th></tr></thead>
+            <tbody id="postsTable"></tbody>
+          </table></div>
+        </div>
+        <div role="tabpanel" id="panel-comments" aria-labelledby="tab-comments" hidden>
+          <div class="table-wrap"><table class="table align-middle">
+            <thead><tr><th>Comentario</th><th>Autor</th><th>Estado</th><th class="text-end">Acción</th></tr></thead>
+            <tbody id="commentsTable"></tbody>
+          </table></div>
+        </div>
+        <div role="tabpanel" id="panel-reports" aria-labelledby="tab-reports" hidden>
+          <div class="table-wrap"><table class="table align-middle">
+            <thead><tr><th>Contenido</th><th>Reportado por</th><th>Motivo</th><th>Estado</th><th class="text-end">Acción</th></tr></thead>
+            <tbody id="reportsTable"></tbody>
+          </table></div>
+        </div>
+        <div role="tabpanel" id="panel-blogs" aria-labelledby="tab-blogs" hidden>
+          <div class="table-wrap"><table class="table align-middle">
+            <thead><tr><th>Blog</th><th>Propietario</th><th>Estado</th><th class="text-end">Acción</th></tr></thead>
+            <tbody id="blogsTable"></tbody>
+          </table></div>
+        </div>
+        <div role="tabpanel" id="panel-categories" aria-labelledby="tab-categories" hidden>
+          <form id="categoryForm" class="d-flex gap-2 mb-3" style="max-width: 520px">
+            <label class="visually-hidden" for="categoryName">Nombre de categoría</label>
+            <input class="form-control" id="categoryName" placeholder="Nueva categoría" maxlength="60" required>
+            <button class="btn btn-primary" type="submit">Crear</button>
+          </form>
+          <ul id="categoryList" class="list-group"></ul>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script src="/js/api.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/ui.js"></script>
+  <script>
+    const emptyRow = (cols, text) => `<tr><td colspan="${cols}" class="text-center muted py-4">${text}</td></tr>`;
+    const toggleButton = (active, onClick) =>
+      `<button class="btn ${active ? "btn-outline-danger" : "btn-ghost"} btn-sm" type="button" onclick="${onClick}">${active ? "Desactivar" : "Activar"}</button>`;
+
+    function setCount(id, value) { document.getElementById(id).textContent = value; }
+
+    async function loadAdmin() {
+      if (!requireAuth("admin")) return;
+      try {
+        const [metrics, users, categories, blogs, posts, comments, reports] = await Promise.all([
+          apiRequest("/admin/metrics"),
+          apiRequest("/admin/users"),
+          apiRequest("/admin/categories"),
+          apiRequest("/admin/blogs"),
+          apiRequest("/admin/posts"),
+          apiRequest("/admin/comments"),
+          apiRequest("/admin/reports")
+        ]);
+        setCount("metricUsers", metrics.data.users.byStatus.total);
+        setCount("metricBlogs", metrics.data.blogs.total);
+        setCount("metricPosts", metrics.data.posts.total);
+        setCount("metricComments", metrics.data.comments.total);
+        setCount("countUsers", users.data.length);
+        setCount("countPosts", posts.data.length);
+        setCount("countComments", comments.data.length);
+        setCount("countReports", reports.data.filter((report) => report.status === "pending").length || reports.data.length);
+        setCount("countBlogs", blogs.data.length);
+        setCount("countCategories", categories.data.length);
+
+        document.getElementById("usersTable").innerHTML = users.data.length ? users.data.map((user) => `
+          <tr>
+            <td><div class="d-flex align-items-center gap-2"><span class="avatar avatar-sm" aria-hidden="true">${escapeHtml(initials(user.name))}</span>${escapeHtml(user.name)}</div></td>
+            <td class="muted">@${escapeHtml(user.username)}</td>
+            <td>${statusBadge(user.role)}</td>
+            <td>${statusBadge(user.status)}</td>
+            <td class="text-end">${toggleButton(user.status === "active", `setUserStatus('${user._id}','${user.status === "active" ? "inactive" : "active"}')`)}</td>
+          </tr>`).join("") : emptyRow(5, "Sin usuarios.");
+
+        document.getElementById("categoryList").innerHTML = categories.data.length
+          ? categories.data.map((category) => `
+            <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+              <span class="d-flex align-items-center gap-2"><strong>${escapeHtml(category.name)}</strong>${statusBadge(category.status)}</span>
+              <span class="d-flex gap-1">
+                <button class="btn btn-ghost btn-sm" type="button" data-id="${category._id}" data-name="${escapeHtml(category.name)}" onclick="editCategory(this)">Editar</button>
+                ${toggleButton(category.status === "active", `setCategoryStatus('${category._id}','${category.status === "active" ? "inactive" : "active"}')`)}
+              </span>
+            </li>`).join("")
+          : `<li class="list-group-item muted">Sin categorías.</li>`;
+
+        document.getElementById("blogsTable").innerHTML = blogs.data.length ? blogs.data.map((blog) => `
+          <tr>
+            <td class="fw-semibold">${escapeHtml(blog.name)}</td>
+            <td>${escapeHtml(blog.ownerId?.name || "Sin propietario")}</td>
+            <td>${statusBadge(blog.status)}</td>
+            <td class="text-end">${toggleButton(blog.status === "active", `setBlogStatus('${blog._id}','${blog.status === "active" ? "inactive" : "active"}')`)}</td>
+          </tr>`).join("") : emptyRow(4, "Sin blogs.");
+
+        document.getElementById("postsTable").innerHTML = posts.data.length ? posts.data.map((post) => `
+          <tr>
+            <td class="cell-clip fw-semibold" title="${escapeHtml(post.title || "")}">${escapeHtml(post.title || "Sin título")}</td>
+            <td>${escapeHtml(post.authorId?.name || "Desconocido")}</td>
+            <td>${statusBadge(post.status)}</td>
+            <td class="text-end"><div class="d-inline-flex gap-1">
+              ${post.status !== "published" ? `<button class="btn btn-ghost btn-sm" type="button" onclick="setPostStatus('${post._id}','published')">Publicar</button>` : ""}
+              ${post.status !== "archived" ? `<button class="btn btn-outline-danger btn-sm" type="button" onclick="setPostStatus('${post._id}','archived')">Archivar</button>` : ""}
+            </div></td>
+          </tr>`).join("") : emptyRow(4, "Sin publicaciones.");
+
+        document.getElementById("commentsTable").innerHTML = comments.data.length ? comments.data.map((comment) => `
+          <tr>
+            <td class="cell-clip" title="${escapeHtml(comment.body)}">${escapeHtml(comment.body)}</td>
+            <td>${escapeHtml(comment.authorId?.name || "Desconocido")}</td>
+            <td>${statusBadge(comment.status)}</td>
+            <td class="text-end">${comment.status === "hidden"
+              ? `<button class="btn btn-ghost btn-sm" type="button" onclick="setCommentStatus('${comment._id}','visible')">Mostrar</button>`
+              : `<button class="btn btn-outline-danger btn-sm" type="button" onclick="setCommentStatus('${comment._id}','hidden')">Ocultar</button>`}</td>
+          </tr>`).join("") : emptyRow(4, "Sin comentarios.");
+
+        document.getElementById("reportsTable").innerHTML = reports.data.length ? reports.data.map((report) => `
+          <tr>
+            <td><span class="tag">${escapeHtml(report.targetType)}</span> <span class="small muted">${escapeHtml(report.targetId)}</span></td>
+            <td>${escapeHtml(report.reportedBy?.name || "Desconocido")}</td>
+            <td class="cell-clip" title="${escapeHtml(report.reason)}">${escapeHtml(report.reason)}</td>
+            <td>${statusBadge(report.status)}</td>
+            <td class="text-end"><div class="d-inline-flex gap-1">
+              <button class="btn btn-primary btn-sm" type="button" onclick="setReportStatus('${report._id}','resolved')">Resolver</button>
+              <button class="btn btn-ghost btn-sm" type="button" onclick="setReportStatus('${report._id}','dismissed')">Descartar</button>
+            </div></td>
+          </tr>`).join("") : emptyRow(5, "No hay reportes.");
+
+        document.getElementById("adminContent").classList.remove("d-none");
+      } catch (error) {
+        showRetryAlert("adminAlert", error.message, loadAdmin);
+      } finally {
+        document.getElementById("adminLoading").classList.add("d-none");
+      }
+    }
+
+    async function adminAction(request, message) {
+      try { await request(); notify(message); await loadAdmin(); }
+      catch (error) { notify(error.message, "danger"); }
+    }
+    const patchStatus = (path, status) => apiRequest(path, { method: "PATCH", body: JSON.stringify({ status }) });
+    function setUserStatus(id, status) { adminAction(() => patchStatus(`/admin/users/${id}/status`, status), "Usuario actualizado."); }
+    function setBlogStatus(id, status) { adminAction(() => patchStatus(`/admin/blogs/${id}/status`, status), "Blog actualizado."); }
+    function setPostStatus(id, status) { adminAction(() => patchStatus(`/admin/posts/${id}/status`, status), "Publicación actualizada."); }
+    function setCommentStatus(id, status) { adminAction(() => patchStatus(`/admin/comments/${id}/status`, status), "Comentario actualizado."); }
+    function setReportStatus(id, status) { adminAction(() => patchStatus(`/admin/reports/${id}`, status), "Reporte actualizado."); }
+    function setCategoryStatus(id, status) {
+      adminAction(() => apiRequest(`/admin/categories/${id}`, { method: "PUT", body: JSON.stringify({ status }) }), "Categoría actualizada.");
+    }
+    function editCategory(button) {
+      const { id, name: currentName } = button.dataset;
+      const name = window.prompt("Nuevo nombre para la categoría", currentName);
+      if (name === null || !name.trim()) return;
+      adminAction(() => apiRequest(`/admin/categories/${id}`, { method: "PUT", body: JSON.stringify({ name: name.trim() }) }), "Categoría renombrada.");
+    }
+
+    document.getElementById("categoryForm").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const input = document.getElementById("categoryName");
+      adminAction(async () => {
+        await apiRequest("/admin/categories", { method: "POST", body: JSON.stringify({ name: input.value }) });
+        input.value = "";
+      }, "Categoría creada.");
+    });
+
+    const tabs = [...document.querySelectorAll('[role="tab"]')];
+    function selectTab(tab) {
+      tabs.forEach((item) => {
+        const selected = item === tab;
+        item.setAttribute("aria-selected", String(selected));
+        item.tabIndex = selected ? 0 : -1;
+        document.getElementById(item.getAttribute("aria-controls")).hidden = !selected;
+      });
+    }
+    tabs.forEach((tab, index) => {
+      tab.addEventListener("click", () => selectTab(tab));
+      tab.addEventListener("keydown", (event) => {
+        if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+        const next = tabs[(index + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+        selectTab(next);
+        next.focus();
+      });
+    });
+
+    loadAdmin();
+  </script>
+</body>
+</html>

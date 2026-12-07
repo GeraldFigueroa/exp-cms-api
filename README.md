@@ -4,7 +4,7 @@
 ![Licencia](https://img.shields.io/badge/licencia-MIT-green.svg)
 ![Estado](https://img.shields.io/badge/estado-activo-brightgreen.svg)
 
-API RESTful principal para el sistema **Blog CMS Multiusuario**, desarrollada en **Node.js**, **Express** y **MongoDB (Mongoose)** con arquitectura en capas (`routes` -> `controllers` -> `services` -> `models`).
+Aplicación **Blog CMS Multiusuario** con API REST e interfaz web servida desde Express, desarrollada en **Node.js**, **Express** y **MongoDB (Mongoose)** con arquitectura en capas (`routes` -> `controllers` -> `services` -> `models`).
 
 ---
 
@@ -13,6 +13,7 @@ API RESTful principal para el sistema **Blog CMS Multiusuario**, desarrollada en
 - [Características](#-características)
 - [Arquitectura del Proyecto](#-arquitectura-del-proyecto)
 - [Instalación y Ejecución](#-instalación-y-ejecución)
+- [Interfaz web](#-interfaz-web)
 - [Resumen de Endpoints](#-resumen-de-endpoints)
 - [Seguridad y Calidad](#-seguridad-y-calidad)
 - [Tecnologías Utilizadas](#-tecnologías-utilizadas)
@@ -62,8 +63,9 @@ exp-cms-api/
 │   └── User.js
 ├── routes/                         # Definición de rutas Express por dominio
 ├── scripts/
-│   └── seed.js                     # Carga inicial de admin, autor demo, categorías y artículos
+│   └── seed.js                     # Datos de demostración idempotentes: autores, blogs y contenido
 ├── services/                       # Lógica y reglas críticas de negocio
+├── frontend/                       # Interfaz estática servida desde el mismo origen
 ├── tests/
 │   └── api.verify.js               # Suite automatizada de verificación funcional y de seguridad
 ├── utils/                          # Hashing scrypt, JWT, sanitización XSS, slugs y validadores
@@ -81,16 +83,18 @@ exp-cms-api/
 
 1. Instalar dependencias:
    ```bash
-   npm install
+   npm ci
    ```
 2. Configurar variables de entorno copiando `.env.example` a `.env`:
    ```bash
-   cp .env.example .env
+   Copy-Item .env.example .env
    ```
-3. *(Opcional)* Cargar datos semilla (administrador, categorías y blog de ejemplo):
+   Configura `MONGO_URI` y reemplaza `JWT_SECRET` por un secreto privado de al menos 16 caracteres.
+3. *(Opcional)* Cargar datos de demostración en la base indicada por `MONGO_URI`:
    ```bash
    npm run seed
    ```
+   El seed es idempotente: conserva los datos existentes y agrega/verifica categorías, tres autores, tres blogs, artículos publicados y borradores, comentarios y una reacción. Úsalo solo en una base local o de desarrollo.
 4. Ejecutar el servidor:
    ```bash
    # Desarrollo con recarga automática
@@ -102,13 +106,28 @@ exp-cms-api/
 5. Ejecutar pruebas de verificación:
    ```bash
    npm test
+   npm run test:acceptance
    ```
+   `npm test` no requiere MongoDB. `npm run test:acceptance` requiere MongoDB local en `127.0.0.1:27017`, crea una base temporal con prefijo `exp_cms_acceptance_` y la elimina al finalizar.
 
 ### Opción 2: Docker Compose
 
 ```bash
 docker compose up --build -d
 ```
+
+### Interfaz web
+
+`npm start` sirve la interfaz y la API desde el mismo origen. Abre `http://localhost:3000` para explorar publicaciones, o visita `/login.html` y `/register.html` para autenticarte. El panel del autor, el editor, el perfil y la administración requieren iniciar sesión.
+
+Después de ejecutar el seed, las cuentas de prueba son:
+
+- Administrador: `admin@cms.unah.edu.hn` / `Admin2026secure`
+- Autor: `autor@cms.unah.edu.hn` / `Autor2026secure`
+- Autora: `ana@cms.unah.edu.hn` / `AutoraDos2026secure`
+- Autor: `carlos@cms.unah.edu.hn` / `AutorTres2026secure`
+
+Puedes cambiar las credenciales mediante las variables `SEED_*` documentadas en `.env.example` antes de ejecutar el seed. Si una cuenta ya existe, el seed no cambia su contraseña. Estas credenciales son solo para desarrollo; reemplázalas antes de usar datos compartidos y nunca las uses en producción.
 
 ---
 

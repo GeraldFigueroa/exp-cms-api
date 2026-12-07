@@ -73,7 +73,7 @@ async function ejecutarSeed() {
         const doc = await Category.findOneAndUpdate(
             { slug: cat.slug },
             { $setOnInsert: { ...cat, status: 'active' } },
-            { upsert: true, new: true }
+            { upsert: true, returnDocument: 'after' }
         );
         categoriasCreadas.push(doc);
     }
@@ -109,36 +109,186 @@ async function ejecutarSeed() {
             status: 'published',
             publishedAt: new Date()
         });
+    }
 
-        await Post.create({
-            blogId: blogDemo._id,
-            authorId: autor._id,
-            title: 'Borrador: Motores de Inferencia en Sistemas Expertos',
-            slug: 'borrador-motores-inferencia-sistemas-expertos',
-            excerpt: 'Notas iniciales sobre encadenamiento hacia adelante y hacia atrás.',
-            content: '<p>Artículo en preparación...</p>',
-            categoryId: categoriasCreadas[0]._id,
-            tags: ['ia', 'sistemas-expertos'],
-            status: 'draft',
-            publishedAt: null
-        });
+    await Post.findOneAndUpdate(
+        { slug: 'borrador-motores-inferencia-sistemas-expertos' },
+        {
+            $setOnInsert: {
+                blogId: blogDemo._id,
+                authorId: autor._id,
+                title: 'Borrador: Motores de Inferencia en Sistemas Expertos',
+                slug: 'borrador-motores-inferencia-sistemas-expertos',
+                excerpt: 'Notas iniciales sobre encadenamiento hacia adelante y hacia atrás.',
+                content: '<p>Artículo en preparación...</p>',
+                categoryId: categoriasCreadas[0]._id,
+                tags: ['ia', 'sistemas-expertos'],
+                status: 'draft',
+                publishedAt: null
+            }
+        },
+        { upsert: true, returnDocument: 'after' }
+    );
 
-        await Comment.create({
-            postId: postPublicado._id,
-            authorId: admin._id,
-            body: 'Excelente artículo inaugural para la plataforma CMS.',
-            status: 'visible'
-        });
+    const autoresAdicionales = [
+        {
+            email: process.env.SEED_AUTHOR_TWO_EMAIL || 'ana@cms.unah.edu.hn',
+            password: process.env.SEED_AUTHOR_TWO_PASSWORD || 'AutoraDos2026secure',
+            username: 'ana-sistemas',
+            name: 'Ana Sistemas',
+            bio: 'Artículos de sistemas expertos e inteligencia artificial.',
+            blog: {
+                name: 'Sistemas Expertos al Día',
+                slug: 'sistemas-expertos-al-dia',
+                description: 'Conceptos y ejemplos de inteligencia artificial simbólica.',
+                categoryId: categoriasCreadas[0]._id,
+                posts: [
+                    {
+                        title: 'Reglas y conocimiento en sistemas expertos',
+                        slug: 'reglas-conocimiento-sistemas-expertos',
+                        excerpt: 'Una introducción a las reglas de producción y las bases de conocimiento.',
+                        content: '<p>Los sistemas expertos representan conocimiento mediante reglas que relacionan hechos y conclusiones para resolver problemas específicos.</p>',
+                        tags: ['sistemas-expertos', 'inteligencia-artificial'],
+                        status: 'published'
+                    },
+                    {
+                        title: 'Borrador: estrategias de inferencia',
+                        slug: 'borrador-estrategias-inferencia',
+                        excerpt: 'Apuntes sobre estrategias para recorrer reglas.',
+                        content: '<p>Notas de trabajo sobre motores de inferencia.</p>',
+                        tags: ['inferencia', 'ia'],
+                        status: 'draft'
+                    }
+                ]
+            }
+        },
+        {
+            email: process.env.SEED_AUTHOR_THREE_EMAIL || 'carlos@cms.unah.edu.hn',
+            password: process.env.SEED_AUTHOR_THREE_PASSWORD || 'AutorTres2026secure',
+            username: 'carlos-datos',
+            name: 'Carlos Datos',
+            bio: 'Buenas prácticas de MongoDB y diseño de aplicaciones web.',
+            blog: {
+                name: 'Datos y Aplicaciones',
+                slug: 'datos-y-aplicaciones',
+                description: 'Modelado, persistencia y desarrollo de aplicaciones web.',
+                categoryId: categoriasCreadas[2]._id,
+                posts: [
+                    {
+                        title: 'Índices para consultas frecuentes en MongoDB',
+                        slug: 'indices-consultas-mongodb',
+                        excerpt: 'Cómo elegir índices para acelerar consultas habituales.',
+                        content: '<p>Un índice bien elegido reduce el trabajo de búsqueda y debe corresponder a los filtros y ordenamientos que utiliza la aplicación.</p>',
+                        tags: ['mongodb', 'bases-de-datos'],
+                        status: 'published'
+                    },
+                    {
+                        title: 'Borrador: consultas por blog',
+                        slug: 'borrador-consultas-por-blog',
+                        excerpt: 'Notas sobre consultas y referencias entre documentos.',
+                        content: '<p>Notas de trabajo sobre consultas relacionadas con blogs.</p>',
+                        tags: ['mongodb', 'consultas'],
+                        status: 'draft'
+                    }
+                ]
+            }
+        }
+    ];
 
+    const publicacionesParaComentarios = [{ post: postPublicado }];
+
+    for (const autorDatos of autoresAdicionales) {
+        let autorAdicional = await User.findOne({ email: autorDatos.email });
+        if (!autorAdicional) {
+            autorAdicional = await User.findOne({ username: autorDatos.username });
+        }
+        if (!autorAdicional) {
+            autorAdicional = await User.create({
+                name: autorDatos.name,
+                username: autorDatos.username,
+                email: autorDatos.email,
+                passwordHash: await generarHashPassword(autorDatos.password),
+                role: 'author',
+                bio: autorDatos.bio,
+                status: 'active'
+            });
+            console.log(`Autor de ejemplo creado: ${autorDatos.email}`);
+        }
+
+        let blogAdicional = await Blog.findOne({ slug: autorDatos.blog.slug });
+        if (!blogAdicional) {
+            blogAdicional = await Blog.create({
+                ownerId: autorAdicional._id,
+                name: autorDatos.blog.name,
+                description: autorDatos.blog.description,
+                slug: autorDatos.blog.slug,
+                status: 'active'
+            });
+        }
+
+        for (const postDatos of autorDatos.blog.posts) {
+            let post = await Post.findOne({ slug: postDatos.slug });
+            if (!post) {
+                post = await Post.create({
+                    blogId: blogAdicional._id,
+                    authorId: autorAdicional._id,
+                    title: postDatos.title,
+                    slug: postDatos.slug,
+                    excerpt: postDatos.excerpt,
+                    content: postDatos.content,
+                    categoryId: autorDatos.blog.categoryId,
+                    tags: postDatos.tags,
+                    status: postDatos.status,
+                    publishedAt: postDatos.status === 'published' ? new Date() : null
+                });
+            }
+
+            if (post.status === 'published') {
+                publicacionesParaComentarios.push({ post });
+            }
+        }
+    }
+
+    for (const [indice, publicacion] of publicacionesParaComentarios.entries()) {
+        const comentariosDemo = [
+            {
+                postId: publicacion.post._id,
+                authorId: admin._id,
+                body: `Comentario de demostración ${indice + 1}: contenido útil para la comunidad.`
+            },
+            {
+                postId: publicacion.post._id,
+                authorId: autor._id,
+                body: `Aporte de demostración ${indice + 1}: gracias por compartir este artículo.`
+            }
+        ];
+
+        for (const comentario of comentariosDemo) {
+            const existe = await Comment.exists({
+                postId: comentario.postId,
+                authorId: comentario.authorId,
+                body: comentario.body
+            });
+            if (!existe) {
+                await Comment.create({ ...comentario, status: 'visible' });
+            }
+        }
+    }
+
+    const reaccionExiste = await Reaction.exists({
+        postId: postPublicado._id,
+        userId: admin._id,
+        type: 'like'
+    });
+    if (!reaccionExiste) {
         await Reaction.create({
             postId: postPublicado._id,
             userId: admin._id,
             type: 'like'
         });
-
-        console.log('Publicaciones, comentario y reacción de demostración registrados.');
     }
 
+    console.log('Blogs, publicaciones, comentarios y reacción de demostración verificados.');
     await mongoose.connection.close();
     console.log('Proceso seed finalizado exitosamente.');
 }
